@@ -11,6 +11,7 @@ import {
   uaserialtop,
   voiceId,
 } from "../../src/lib/sources/uaserialtop";
+import { deduplicateCards } from "../../src/lib/sources/dedup";
 import { mockRoutes, restoreDirect } from "./mock-net";
 
 const fx = (p: string) => readFileSync(new URL(`../fixtures/uaserialtop/${p}`, import.meta.url), "utf8");
@@ -36,6 +37,12 @@ describe("uaserialtop — картки", () => {
     expect(cards).toHaveLength(24);
     expect(cards.every((c) => c.url.startsWith("https://uaserial.top/") && c.title)).toBe(true);
     expect(cards.filter((c) => c.entityType === "Фільм").length).toBeGreaterThan(20);
+  });
+
+  test("dedup не зливає різні фільми одного року й жанру", () => {
+    // Раніше miscInfo мав жанр, і «2026 • документальний» зводив різні фільми в одну картку (24 → 15).
+    const cards = parseUaserialtopCards(fx("catalog-films.html"));
+    expect(deduplicateCards(cards)).toHaveLength(cards.length);
   });
 
   test("URL пошуку й каталогу", () => {
@@ -76,9 +83,10 @@ describe("uaserialtop — сторінка й плеєр", () => {
   test("SERIAL_DATA: озвучки кожної серії, лише ashdi; у S2E10 немає BaibaKoTV", () => {
     const eps = parseUaserialtopSerialData(fx("series-embed-s2.html"))!;
     expect(eps).toHaveLength(10);
-    expect(eps[0].map((v) => v.name)).toEqual(["DniproFilm", "Субтитри", "Uaflix", "BaibaKoTV"]);
-    expect(eps[9].map((v) => v.name)).not.toContain("BaibaKoTV");
-    expect(eps.flat().every((v) => v.url.includes("ashdi.vip"))).toBe(true);
+    expect(eps[0].voices.map((v) => v.name)).toEqual(["DniproFilm", "Субтитри", "Uaflix", "BaibaKoTV"]);
+    expect(eps[9].voices.map((v) => v.name)).not.toContain("BaibaKoTV");
+    expect(eps.flatMap((e) => e.voices).every((v) => v.url.includes("ashdi.vip"))).toBe(true);
+    expect(eps[0].title).toBe("Серія 1");
   });
 
   test("фільм: SERIAL_DATA іншої форми → undefined, озвучки з <option>", () => {
@@ -98,19 +106,22 @@ describe("uaserialtop — сторінка й плеєр", () => {
 describe("uaserialtop — details через мок мережі", () => {
   afterEach(() => mockRoutes({}));
 
-  test("серіал: сезони паралельно, озвучки-об'єднання, ліниві vod-потоки", async () => {
-    mockRoutes({
+  test("серіал: сезон = один embed, озвучки-об'єднання, ліниві vod-потоки", async () => {
+    const calls = mockRoutes({
       [SILO]: () => fx("series.html"),
       "https://uaserial.top/embed/silo/season-1/episode-1": () => fx("series-embed-s1.html"),
-      // Сезон 2 віддає ту саму сторінку (номер сезону береться з URL). Сезон 3 — 404:
-      // його пропускаємо, а не валимо всі деталі.
-      "https://uaserial.top/silo/season-2": () => fx("series.html"),
+      "https://uaserial.top/embed/silo/season-2/episode-1": () => fx("series-embed-s2.html"),
+      // Сезон 3 — 404: його пропускаємо, а не валимо всі деталі.
     });
     const r = await uaserialtop.details(SILO);
     const d = r.details;
     expect(d.title).toBe("Таємниця бункера");
     expect(d.seasons.map((s) => s.id)).toEqual(["1", "2"]);
-    expect(d.translators.map((t) => t.name)).toEqual(["DniproFilm", "Субтитри"]);
+    expect(d.translators.map((t) => t.name)).toEqual(["DniproFilm", "Субтитри", "Uaflix", "BaibaKoTV"]);
+    expect(r.lazy["uast:baibakotv|2|1"]).toStartWith("vod|https://ashdi.vip/vod/");
+    expect(r.lazy["uast:baibakotv|2|10"]).toBeUndefined();
+    // Сторінка тайтлу + по одному embed на сезон; сторінки інших сезонів не тягнемо.
+    expect(calls.map(([u]) => u).filter((u) => !u.includes("/embed/"))).toEqual([SILO]);
     expect(d.translators[0].isActive).toBe(true);
     expect(d.episodes.filter((e) => e.seasonId === "1")).toHaveLength(10);
     expect(r.lazy["uast:dniprofilm|1|1"]).toBe("vod|https://ashdi.vip/vod/92548");

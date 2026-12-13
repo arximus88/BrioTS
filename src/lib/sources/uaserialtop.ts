@@ -30,7 +30,6 @@ import type {
   EpisodeTab,
   MediaCard,
   SearchItem,
-  SeasonTab,
   Source,
   StreamData,
   Translator,
@@ -92,7 +91,6 @@ export function parseUaserialtopCards(html: string): MediaCard[] {
     if (!rawTitle) continue;
 
     const year = textOf(item.querySelector(".info__item--year"));
-    const genres = [...item.querySelectorAll(".info__item--genre")].map((a) => textOf(a)).filter(Boolean);
     const badges = [...item.querySelectorAll(".info a[href]")].map((a) => a.getAttribute("href") ?? "");
     const img = item.querySelector("img");
     const poster = img ? abs(img.getAttribute("src") || img.getAttribute("data-src") || "") : "";
@@ -102,7 +100,9 @@ export function parseUaserialtopCards(html: string): MediaCard[] {
     const season = SEASON_URL_RE.exec(path);
     const slug = season ? season[1] : path.replace(/^\//, "");
     const title = rawTitle.replace(SEASON_SUFFIX_RE, "");
-    const miscInfo = [year, genres.slice(0, 2).join(", ")].filter(Boolean).join(" • ");
+    // Лише рік: сегменти miscInfo стають ключами dedup, і спільний жанр («документальний»)
+    // зливав різні фільми одного року в одну картку.
+    const miscInfo = year;
 
     const prev = bySlug.get(slug);
     if (prev) {
@@ -249,7 +249,12 @@ export function parseUaserialtopVoices(html: string): UaserialtopVoice[] {
  * `window.SERIAL_DATA.episodes` з embed серіалу: для кожної серії сезону — ashdi-озвучки.
  * Рядок з масивом — валідний JSON (з `\uXXXX` і `\/`). undefined — якщо це не серіал.
  */
-export function parseUaserialtopSerialData(html: string): UaserialtopVoice[][] | undefined {
+export interface UaserialtopEpisodeVoices {
+  title: string;
+  voices: UaserialtopVoice[];
+}
+
+export function parseUaserialtopSerialData(html: string): UaserialtopEpisodeVoices[] | undefined {
   const raw = /window\.SERIAL_DATA\s*=\s*\{[\s\S]*?episodes:\s*(\[[^\r\n]*\])\s*,?\s*[\r\n]/.exec(html)?.[1];
   if (!raw) return undefined;
   let data: unknown;
@@ -259,8 +264,8 @@ export function parseUaserialtopSerialData(html: string): UaserialtopVoice[][] |
     return undefined;
   }
   if (!Array.isArray(data)) return undefined;
-  const out: UaserialtopVoice[][] = [];
-  for (const ep of data as Array<{ src?: unknown }>) {
+  const out: UaserialtopEpisodeVoices[] = [];
+  for (const ep of data as Array<{ src?: unknown; title?: unknown }>) {
     const src = ep?.src;
     // Фільм: `src` — масив без поділу за плеєрами. Його розбираємо з <option>.
     if (!src || Array.isArray(src) || typeof src !== "object") return undefined;
@@ -273,7 +278,7 @@ export function parseUaserialtopSerialData(html: string): UaserialtopVoice[][] |
         if (name && PLAYABLE_HOST_RE.test(url) && !voices.some((x) => x.name === name)) voices.push({ name, url });
       }
     }
-    out.push(voices);
+    out.push({ title: typeof ep.title === "string" ? collapseWs(ep.title) : "", voices });
   }
   return out;
 }
@@ -301,76 +306,110 @@ async function resolvePlayer(url: string, referer: string): Promise<StreamData> 
   return stream;
 }
 
-/** Серії сезону з озвучками: SERIAL_DATA з embed першої серії, а для фільму — <option> плеєрів. */
-async function seasonVoices(page: UaserialtopPage, referer: string): Promise<UaserialtopVoice[][]> {
-  const first = page.episodes[0];
-  if (!first) return [];
-  const html = await fetchPage(abs(first.embed), referer).catch(() => "");
-  const serial = parseUaserialtopSerialData(html);
-  if (serial && serial.length) return serial;
-  // Фільм або embed без SERIAL_DATA: озвучки першої серії (решта серій — без потоків).
-  return [parseUaserialtopVoices(html)];
+/** Сезонів буває під сорок (Сімпсони): тягнемо не все одразу й не довше, ніж чекає агрегатор. */
+const SEASON_CONCURRENCY = 6;
+const SEASONS_DEADLINE_MS = 3000;
+
+/** Озвучки єдиної «серії» фільму — з <option> плеєрів у його embed. */
+async function movieVoices(embed: string, referer: string): Promise<UaserialtopVoice[]> {
+  return parseUaserialtopVoices(await fetchPage(abs(embed), referer).catch(() => ""));
+}
+
+/**
+ * Серії й озвучки сезону — з одного embed першої серії (`window.SERIAL_DATA` містить увесь сезон).
+ * Сторінка сезону для цього не потрібна: адреса embed передбачувана.
+ */
+async function loadSeason(slug: string, n: number, referer: string): Promise<UaserialtopEpisodeVoices[] | null> {
+  const html = await fetchPage(`${UASERIALTOP_BASE}/embed/${slug}/season-${n}/episode-1`, referer).catch(() => "");
+  const eps = parseUaserialtopSerialData(html);
+  return eps?.length ? eps : null;
+}
+
+/** Виконує задачі з обмеженою паралельністю до дедлайну; незавершені — null. */
+async function boundedUntil<T>(tasks: Array<() => Promise<T>>, limit: number, deadlineMs: number): Promise<Array<T | null>> {
+  const out: Array<T | null> = tasks.map(() => null);
+  const stopAt = Date.now() + deadlineMs;
+  let next = 0;
+  const worker = async () => {
+    while (next < tasks.length && Date.now() < stopAt) {
+      const i = next++;
+      out[i] = await tasks[i]().catch(() => null);
+    }
+  };
+  await Promise.race([
+    Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker)),
+    new Promise((r) => setTimeout(r, deadlineMs)),
+  ]);
+  return out;
+}
+
+function translatorFor(name: string, first: boolean): Translator {
+  return {
+    id: voiceId(name),
+    name,
+    language: /субтитр|оригінал/i.test(name) ? undefined : "uk",
+    isActive: first,
+    isPremium: false,
+  };
 }
 
 async function details(itemUrl: string): Promise<DetailsResult> {
-  const first = parseUaserialtopPage(await fetchPage(itemUrl), itemUrl);
-  const isMovie = !SEASON_URL_RE.test(pathOf(itemUrl));
-
-  // Кожен сезон — окрема сторінка; тягнемо решту паралельно, разом з embed кожного сезону.
-  const others = [...first.seasonPaths].filter(([n]) => n !== first.season);
-  const loaded = await Promise.all([
-    seasonVoices(first, itemUrl).then((v) => [first.season, first, v] as const),
-    ...others.map(([n, p]) =>
-      fetchPage(abs(p), itemUrl)
-        .then(async (h) => {
-          const page = parseUaserialtopPage(h, abs(p));
-          return [n, page, await seasonVoices(page, abs(p))] as const;
-        })
-        .catch(() => null),
-    ),
-  ]);
-  const bySeason = new Map<number, { page: UaserialtopPage; voices: UaserialtopVoice[][] }>();
-  for (const r of loaded) if (r) bySeason.set(r[0], { page: r[1], voices: r[2] });
-  const seasonNums = [...bySeason.keys()].sort((a, b) => a - b);
-
+  const page = parseUaserialtopPage(await fetchPage(itemUrl), itemUrl);
+  const path = pathOf(itemUrl);
+  const seasonMatch = SEASON_URL_RE.exec(path);
+  const isMovie = !seasonMatch;
   const translators: Translator[] = [];
-  const seasons: SeasonTab[] = isMovie ? [] : seasonNums.map((n) => ({ id: String(n), title: `${n} сезон` }));
+  const addVoice = (name: string) => {
+    if (!translators.some((t) => t.id === voiceId(name))) translators.push(translatorFor(name, translators.length === 0));
+  };
   const episodes: EpisodeTab[] = [];
   const lazy: Record<string, string> = {};
-  for (const n of seasonNums) {
-    const { page, voices } = bySeason.get(n)!;
-    page.episodes.forEach((e, i) => {
-      const s = isMovie ? 1 : n;
-      const epNo = isMovie ? 1 : e.episode;
-      if (!isMovie) episodes.push({ seasonId: String(s), episodeId: String(epNo), title: e.title });
-      for (const v of voices[i] ?? []) {
-        const id = voiceId(v.name);
-        if (!translators.some((t) => t.id === id)) {
-          translators.push({
-            id,
-            name: v.name,
-            language: /субтитр|оригінал/i.test(v.name) ? undefined : "uk",
-            isActive: translators.length === 0,
-            isPremium: false,
-          });
-        }
-        lazy[`${id}|${s}|${epNo}`] = `vod|${v.url}`;
-      }
+
+  if (isMovie) {
+    const embed = page.episodes[0]?.embed;
+    for (const v of embed ? await movieVoices(embed, itemUrl) : []) {
+      addVoice(v.name);
+      lazy[`${voiceId(v.name)}|1|1`] = `vod|${v.url}`;
+    }
+  } else {
+    // Поточний сезон — першим, далі найближчі до нього: якщо дедлайн спрацює, відпадуть далекі.
+    const slug = seasonMatch[1];
+    const nums = [...page.seasonPaths.keys()].sort((a, b) => Math.abs(a - page.season) - Math.abs(b - page.season) || a - b);
+    const loaded = await boundedUntil(
+      nums.map((n) => () => loadSeason(slug, n, itemUrl)),
+      SEASON_CONCURRENCY,
+      SEASONS_DEADLINE_MS,
+    );
+    const bySeason = new Map<number, UaserialtopEpisodeVoices[]>();
+    nums.forEach((n, i) => {
+      if (loaded[i]) bySeason.set(n, loaded[i]!);
     });
+    for (const n of [...bySeason.keys()].sort((a, b) => a - b)) {
+      bySeason.get(n)!.forEach((e, i) => {
+        // Номер серії — з назви («Серія 7»), інакше за порядком (SERIAL_DATA іде по порядку серій).
+        const epNo = Number(/\d+/.exec(e.title)?.[0] ?? i + 1);
+        episodes.push({ seasonId: String(n), episodeId: String(epNo), title: e.title || `Серія ${epNo}` });
+        for (const v of e.voices) {
+          addVoice(v.name);
+          lazy[`${voiceId(v.name)}|${n}|${epNo}`] = `vod|${v.url}`;
+        }
+      });
+    }
   }
 
+  const seasonIds = [...new Set(episodes.map((e) => Number(e.seasonId)))].sort((a, b) => a - b);
   return {
     details: {
-      id: SEASON_URL_RE.exec(pathOf(itemUrl))?.[1] ?? pathOf(itemUrl).replace(/^\//, ""),
+      id: seasonMatch?.[1] ?? path.replace(/^\//, ""),
       url: itemUrl,
-      title: first.title,
-      origTitle: first.origTitle,
-      poster: first.poster,
-      imdbRating: first.imdbRating,
-      description: first.description,
-      infoTable: first.infoTable,
+      title: page.title,
+      origTitle: page.origTitle,
+      poster: page.poster,
+      imdbRating: page.imdbRating,
+      description: page.description,
+      infoTable: page.infoTable,
       translators,
-      seasons,
+      seasons: seasonIds.map((n) => ({ id: String(n), title: `${n} сезон` })),
       episodes,
       related: [],
     },

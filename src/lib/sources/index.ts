@@ -283,7 +283,9 @@ export async function details(url: string, altUrls: string[] = []): Promise<Medi
   for (const r of altResults) merge(primary, r);
 
   const d = primary.details;
-  if (!alts.length || !d.translators.length || !d.initialStreams) {
+  // Потоки є, якщо є готовий перший або хоч один «лінивий» (UASerial віддає лише ліниві).
+  const hasStreams = Boolean(d.initialStreams) || Object.keys(primary.lazy).length > 0;
+  if (!alts.length || !d.translators.length || !hasStreams) {
     const extra = (await discoverAlts(d, alts)).slice(0, Math.max(2, MAX_ALTS - alts.length));
     for (const r of await fetchAlts(extra)) merge(primary, r);
     alts.push(...extra);
