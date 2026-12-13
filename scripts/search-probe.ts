@@ -2,7 +2,7 @@
 /**
  * Живий прогін пошуку: що віддає кожне джерело і що показує застосунок.
  *   bun scripts/search-probe.ts "Бункер" "Silo"
- *   NOREF=1 bun scripts/search-probe.ts …   — без Referer\/Cookie\/User-Agent, як браузер ТВ без проксі
+ *   NOREF=1 bun scripts/search-probe.ts …   — без Referer/Cookie/User-Agent, як браузер ТВ без проксі
  */
 import "../tests/setup";
 import "../tests/sources/happydom-compat";
