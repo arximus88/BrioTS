@@ -2,27 +2,30 @@
   import { onDestroy, onMount } from "svelte";
   import { availableKeys, stream, type StreamData } from "../lib/sources";
   import type { Translator } from "../lib/sources/types";
-  import { focusEl, navScope, onAction } from "../lib/nav/nav";
+  import { focusEl, focusable, navScope, onAction } from "../lib/nav/nav";
   import { createPlayer, hasAvPlay, type AspectMode, type Player, type PlayerState } from "../lib/platform/player";
   import { router, type PlayRequest } from "../lib/router.svelte";
   import { library } from "../lib/store/library.svelte";
   import Button from "../ui/Button.svelte";
-  import Chip from "../ui/Chip.svelte";
   import Icon from "../ui/Icon.svelte";
-  import ProgressBar from "../ui/ProgressBar.svelte";
+  import type { IconName } from "../ui/icons/icons";
   import Spinner from "../ui/Spinner.svelte";
 
   let { req }: { req: PlayRequest } = $props();
 
   type Ep = { season: number; episode: number };
-  type Panel = "settings" | "episodes" | null;
+  type Menu = "root" | "voice" | "quality" | "speed" | "aspect" | null;
+
+  /** За скільки секунд до кінця серії показувати картку «Наступна серія». */
+  const UP_NEXT_SEC = 20;
 
   const avplay = hasAvPlay();
   let video = $state<HTMLVideoElement | null>(null);
   let player: Player | null = null;
+  let railEl = $state<HTMLElement | null>(null);
 
   // Початкові значення беруться з запиту один раз: далі озвучку й серію міняє сам плеєр.
-  const initial = (() => ({ tid: req.translatorId, meta: req.meta }))();
+  const initial = (() => ({ tid: req.translatorId, meta: req.meta, thumb: req.backdrop || req.poster }))();
   let translatorId = $state(initial.tid);
   let episode = $state<Ep>({ season: 1, episode: 1 });
   let data = $state<StreamData | null>(null);
@@ -36,8 +39,9 @@
   let aspect = $state<AspectMode>("fit");
   let speed = $state(1);
   let speeds = $state<readonly number[]>([1]);
-  let panel = $state<Panel>(null);
-  let panelSeason = $state(1);
+  let menu = $state<Menu>(null);
+  let railFocus = $state(false);
+  let upNextDismissed = $state(false);
   let keys = $state<Set<string>>(new Set());
   let toast = $state("");
 
@@ -77,11 +81,18 @@
   }
 
   const epList = $derived(isSeries ? episodesOf(translatorId) : []);
-  const seasons = $derived([...new Set(epList.map((e) => e.season))]);
-  const panelEpisodes = $derived(epList.filter((e) => e.season === panelSeason));
+  const multiSeason = $derived(new Set(epList.map((e) => e.season)).size > 1);
   const epIndex = $derived(epList.findIndex((e) => e.season === episode.season && e.episode === episode.episode));
   const nextEp = $derived<Ep | null>(epIndex >= 0 ? (epList[epIndex + 1] ?? null) : null);
   const prevEp = $derived<Ep | null>(epIndex > 0 ? epList[epIndex - 1] : null);
+  const hasRail = $derived(isSeries && epList.length > 1);
+
+  const remaining = $derived(dur ? Math.max(0, Math.ceil(dur - shownTime)) : Infinity);
+  const upNext = $derived(
+    Boolean(nextEp) && !error && !menu && !upNextDismissed && pstate !== "loading" && dur > 120 && remaining <= UP_NEXT_SEC,
+  );
+
+  const isCurrent = (e: Ep) => e.season === episode.season && e.episode === episode.episode;
 
   function epTitle(e: Ep): string {
     const t = initial.meta?.episodes.find((x) => num(x.seasonId) === e.season && num(x.episodeId) === e.episode)?.title;
@@ -112,12 +123,20 @@
     toastTimer = setTimeout(() => (toast = ""), 4000);
   }
 
+  const playBtn = () => document.querySelector<HTMLElement>(".player .ctl.play");
+
+  function hideOsd() {
+    osd = false;
+    // Наступного разу OSD відкривається з фокусом на «Пауза», а не в ряду серій.
+    if (railFocus) focusEl(playBtn());
+  }
+
   function bumpOsd() {
     osd = true;
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
-      if (pstate === "playing" && !panel) osd = false;
-    }, 4000);
+      if (pstate === "playing" && !menu) hideOsd();
+    }, 5000);
   }
 
   function saveProgress() {
@@ -150,6 +169,7 @@
     data = null;
     cur = 0;
     dur = 0;
+    upNextDismissed = false;
     pstate = "loading";
     try {
       let d: StreamData;
@@ -191,6 +211,12 @@
     if (e) void start(e.season, e.episode, 0);
   }
 
+  function pickEpisode(e: Ep) {
+    if (isCurrent(e) && !error) return bumpOsd();
+    focusEl(playBtn());
+    void start(e.season, e.episode, 0);
+  }
+
   function toggle() {
     if (playing) player?.pause();
     else player?.play();
@@ -211,26 +237,58 @@
     }, 700);
   }
 
-  /* ---------- Налаштування ---------- */
+  /* ---------- Меню налаштувань ---------- */
 
-  function openPanel(p: Exclude<Panel, null>) {
-    panelSeason = episode.season;
-    panel = p;
+  const ASPECTS: Array<[AspectMode, string]> = [
+    ["fit", "Вписати"],
+    ["fill", "Заповнити"],
+    ["stretch", "Розтягнути"],
+  ];
+
+  type Row = { id: Exclude<Menu, "root" | null>; icon: IconName; label: string; value: string };
+  const rows = $derived<Row[]>(
+    [
+      translators.length > 1 ? { id: "voice", icon: "languages", label: "Озвучка", value: translatorName } : null,
+      data?.qualities.length ? { id: "quality", icon: "sparkles", label: "Якість", value: quality } : null,
+      speeds.length > 1 ? { id: "speed", icon: "gauge", label: "Швидкість", value: speedLabel(speed) } : null,
+      { id: "aspect", icon: "ratio", label: "Формат кадру", value: ASPECTS.find(([m]) => m === aspect)?.[1] ?? "" },
+    ].filter((r): r is Row => r !== null),
+  );
+
+  type Option = { key: string; label: string; selected: boolean; pick: () => void };
+  const options = $derived.by<Option[]>(() => {
+    switch (menu) {
+      case "voice":
+        return translators.map((t) => ({ key: t.id, label: t.name, selected: t.id === translatorId, pick: () => changeTranslator(t.id) }));
+      case "quality":
+        return (data?.qualities ?? []).map((q) => ({ key: q.label, label: q.label, selected: q.label === quality, pick: () => changeQuality(q.label) }));
+      case "speed":
+        return speeds.map((r) => ({ key: String(r), label: speedLabel(r), selected: r === speed, pick: () => changeSpeed(r) }));
+      case "aspect":
+        return ASPECTS.map(([m, label]) => ({ key: m, label, selected: m === aspect, pick: () => changeAspect(m) }));
+      default:
+        return [];
+    }
+  });
+  const menuTitle = $derived(rows.find((r) => r.id === menu)?.label ?? "Налаштування");
+
+  function openMenu(m: Exclude<Menu, null>) {
+    menu = m;
     osd = true;
     clearTimeout(hideTimer);
   }
 
-  function closePanel() {
-    panel = null;
+  function closeMenu() {
+    menu = null;
     bumpOsd();
   }
 
   function changeTranslator(tid: string) {
-    if (tid === translatorId && !error) return closePanel();
-    panel = null;
+    menu = null;
+    if (tid === translatorId && !error) return bumpOsd();
     if (!isSeries) return void start(1, 1, cur, tid);
     const list = episodesOf(tid);
-    const same = list.find((e) => e.season === episode.season && e.episode === episode.episode);
+    const same = list.find(isCurrent);
     if (same) return void start(same.season, same.episode, cur, tid);
     // Найближча серія: спершу в тому ж сезоні, далі — найближчий сезон.
     const near = [...list].sort(
@@ -244,6 +302,7 @@
   }
 
   function changeQuality(label: string) {
+    closeMenu();
     if (!data || label === quality) return;
     quality = label;
     const url = pickUrl(data, label);
@@ -251,27 +310,17 @@
   }
 
   function changeSpeed(r: number) {
+    closeMenu();
     if (r === speed) return;
     if (player?.setSpeed(r)) speed = r;
     else showToast("Ця швидкість не підтримується для цього потоку");
   }
 
   function changeAspect(m: AspectMode) {
+    closeMenu();
     aspect = m;
     player?.setAspect(m);
   }
-
-  function pickEpisode(e: Ep) {
-    panel = null;
-    if (e.season === episode.season && e.episode === episode.episode && !error) return bumpOsd();
-    void start(e.season, e.episode, 0);
-  }
-
-  const ASPECTS: Array<[AspectMode, string]> = [
-    ["fit", "Вписати"],
-    ["fill", "Заповнити"],
-    ["stretch", "Розтягнути"],
-  ];
 
   function close() {
     saveProgress();
@@ -280,15 +329,16 @@
 
   const step = () => library.settings.seekStepSec;
 
-  /** Фокус у ряду кнопок OSD: звідти «вниз» відкриває налаштування. */
   const inControls = () => Boolean(document.activeElement?.closest(".controls"));
 
   const offAction = onAction((a) => {
     switch (a) {
       case "back":
-        if (panel) closePanel();
+        if (menu === "root") closeMenu();
+        else if (menu) menu = "root";
         else if (error) close();
-        else if (osd && pstate === "playing") osd = false;
+        else if (upNext && !osd) upNextDismissed = true;
+        else if (osd && pstate === "playing") hideOsd();
         else close();
         return true;
       case "playPause":
@@ -318,32 +368,29 @@
         goEp(prevEp);
         return true;
     }
-    // Відкрита панель чи екран помилки — звичайна навігація по кнопках.
-    if (panel || error) return false;
+    // Відкрите меню чи екран помилки — звичайна навігація по кнопках.
+    if (menu || error) return false;
     if (!osd) {
-      // Прихований OSD: стрілки — перемотка, OK — пауза, вгору/вниз — показати керування.
+      // Прихований OSD: стрілки — перемотка, OK — пауза (або наступна серія з картки), вгору/вниз — керування.
       if (a === "left") seekBy(-step());
       else if (a === "right") seekBy(step());
+      else if (a === "ok" && upNext) goEp(nextEp);
       else if (a === "ok") toggle();
       else bumpOsd();
       return true;
     }
     bumpOsd();
     if (a === "down" && inControls()) {
-      openPanel("settings");
+      // З ряду кнопок — одразу на поточну серію, а не на геометрично найближчу картку.
+      if (hasRail) focusEl(railEl?.querySelector<HTMLElement>("[aria-current='true']") ?? railEl?.querySelector<HTMLElement>("[data-nav]"));
       return true;
     }
-    return false; // навігація по кнопках OSD
+    return false; // навігація по кнопках OSD і ряду серій
   });
 
-  /**
-   * Фокус на обраному елементі панелі (автофокус чипа спрацював би для кожної секції).
-   * setTimeout — після мікрозадачі navScope, яка ставить фокус на перший елемент.
-   */
+  /** Фокус на обраному пункті підменю (або першому рядку кореневого меню). */
   function focusSelected(node: HTMLElement) {
-    const pick = (sel: string) => node.querySelector<HTMLElement>(sel);
-    // У списку серій — поточна серія, а не вкладка сезону.
-    const t = setTimeout(() => focusEl(pick(".episodes [aria-pressed='true']") ?? pick("[aria-pressed='true']")));
+    const t = setTimeout(() => focusEl(node.querySelector<HTMLElement>("[role='menuitemradio'][aria-checked='true']") ?? node.querySelector<HTMLElement>("[data-nav]")));
     return { destroy: () => clearTimeout(t) };
   }
 
@@ -397,7 +444,7 @@
     <div class="center"><Spinner size={96} /></div>
   {/if}
 
-  {#if error && !panel}
+  {#if error && !menu}
     <div class="error">
       <Icon name="circleAlert" size={72} stroke={1.5} />
       <h2>Не вдалося відтворити</h2>
@@ -405,112 +452,166 @@
       <div class="row">
         <Button icon="rotateCw" autofocus onclick={() => start(episode.season, episode.episode, cur)}>Ще раз</Button>
         {#if translators.length > 1}
-          <Button icon="languages" onclick={() => openPanel("settings")}>Інша озвучка</Button>
+          <Button icon="languages" onclick={() => openMenu("voice")}>Інша озвучка</Button>
         {/if}
         <Button icon="x" onclick={close}>Закрити</Button>
       </div>
     </div>
   {:else if !error}
-    <div class="osd" class:hidden={!osd || panel}>
-      <div class="top">
+    <div class="osd" class:hidden={!osd || menu} class:rail-open={railFocus}>
+      <div class="scrim-top"></div>
+      <div class="scrim-bottom"></div>
+
+      <header class="top">
         <h1>{req.title}</h1>
         <p class="sub">
-          {#if isSeries}<span>Сезон {episode.season} · Серія {episode.episode}</span>{/if}
-          {#if translatorName && translators.length > 1}<span class="voice">{translatorName}</span>{/if}
+          {#if isSeries}<span>{multiSeason ? `Сезон ${episode.season} · ` : ""}{epTitle(episode)}</span>{/if}
+          {#if translatorName && translators.length > 1}<span class="dot">·</span><span>{translatorName}</span>{/if}
         </p>
-      </div>
-      <div class="bottom">
-        <div class="timeline">
-          <span class="time">{fmt(shownTime)}</span>
-          <div class="bar"><ProgressBar value={dur ? shownTime / dur : 0} height={8} /></div>
-          <span class="time">{dur ? fmt(dur) : "--:--"}</span>
-        </div>
-        <div class="controls" data-nav-group>
-          {#if isSeries}<Button variant="ghost" icon="skipBack" label="Попередня серія" disabled={!prevEp} onclick={() => goEp(prevEp)} />{/if}
-          <Button variant="ghost" icon="rotateCcw" label="Назад на {step()} с" onclick={() => seekBy(-step())} />
-          <Button variant="primary" icon={playing ? "pause" : "play"} iconFill label="Пауза / відтворення" autofocus onclick={toggle} />
-          <Button variant="ghost" icon="rotateCw" label="Вперед на {step()} с" onclick={() => seekBy(step())} />
-          {#if isSeries}<Button variant="ghost" icon="skipForward" label="Наступна серія" disabled={!nextEp} onclick={() => goEp(nextEp)} />{/if}
-          <span class="spacer"></span>
-          {#if isSeries && epList.length > 1}
-            <Button icon="listVideo" onclick={() => openPanel("episodes")}>Серії</Button>
-          {/if}
-          <Button icon="settings" onclick={() => openPanel("settings")}>Налаштування</Button>
-        </div>
-      </div>
-    </div>
-  {/if}
+      </header>
 
-  {#if panel}
-    <div class="panel-scrim"></div>
-    <aside class="panel" use:navScope>
-      {#if panel === "settings"}
-        <h2 class="panel-title"><Icon name="settings" size={32} /> Налаштування</h2>
-        <div class="panel-body" use:focusSelected>
-          {#if translators.length > 1}
-            <section>
-              <h3><Icon name="languages" size={24} /> Озвучка</h3>
-              <div class="chips" data-nav-group>
-                {#each translators as t (t.id)}
-                  <Chip selected={t.id === translatorId} onclick={() => changeTranslator(t.id)}>{t.name}</Chip>
-                {/each}
-              </div>
-            </section>
-          {/if}
-          {#if data && data.qualities.length}
-            <section>
-              <h3><Icon name="sparkles" size={24} /> Якість</h3>
-              <div class="chips" data-nav-group>
-                {#each data.qualities as q (q.label)}
-                  <Chip selected={q.label === quality} onclick={() => changeQuality(q.label)}>{q.label}</Chip>
-                {/each}
-              </div>
-            </section>
-          {/if}
-          {#if speeds.length > 1}
-            <section>
-              <h3><Icon name="history" size={24} /> Швидкість</h3>
-              <div class="chips" data-nav-group>
-                {#each speeds as r (r)}
-                  <Chip selected={r === speed} onclick={() => changeSpeed(r)}>{speedLabel(r)}</Chip>
-                {/each}
-              </div>
-              {#if avplay}<p class="note">Плеєр телевізора не підтримує дробових швидкостей.</p>{/if}
-            </section>
-          {/if}
-          <section>
-            <h3><Icon name="tv" size={24} /> Формат кадру</h3>
-            <div class="chips" data-nav-group>
-              {#each ASPECTS as [m, label] (m)}
-                <Chip selected={m === aspect} onclick={() => changeAspect(m)}>{label}</Chip>
-              {/each}
-            </div>
-          </section>
-        </div>
-      {:else}
-        <h2 class="panel-title"><Icon name="listVideo" size={32} /> Серії</h2>
-        <div class="panel-body" use:focusSelected>
-          {#if seasons.length > 1}
-            <div class="chips seasons" data-nav-group>
-              {#each seasons as s (s)}
-                <Chip selected={s === panelSeason} onclick={() => (panelSeason = s)}>Сезон {s}</Chip>
-              {/each}
-            </div>
-          {/if}
-          <div class="episodes" data-nav-group>
-            {#each panelEpisodes as e (e.season + ":" + e.episode)}
-              {@const current = e.season === episode.season && e.episode === episode.episode}
-              <Chip selected={current} onclick={() => pickEpisode(e)}>{epTitle(e)}</Chip>
-            {/each}
+      <div class="bottom" class:with-rail={hasRail}>
+        <div class="timeline">
+          <div class="times">
+            <span>{fmt(shownTime)}</span>
+            <span class="dim">{dur ? fmt(dur) : "--:--"}</span>
+          </div>
+          <div class="track" class:seeking={pendingSeek !== null}>
+            <div class="fill" style:width="{dur ? (shownTime / dur) * 100 : 0}%"></div>
+            <div class="knob" style:left="{dur ? (shownTime / dur) * 100 : 0}%"></div>
           </div>
         </div>
-      {/if}
-      <p class="panel-hint">«Назад» — закрити</p>
+
+        <div class="controls" data-nav-group>
+          <div class="side left">
+            {#if translators.length > 1}
+              <button class="pill glass" use:focusable onclick={() => openMenu("voice")}>
+                <Icon name="languages" size={28} /><span>{translatorName}</span>
+              </button>
+            {/if}
+          </div>
+
+          <div class="transport">
+            {#if isSeries}
+              <button class="ctl glass" aria-label="Попередня серія" disabled={!prevEp} use:focusable onclick={() => goEp(prevEp)}>
+                <Icon name="skipBack" size={30} fill />
+              </button>
+            {:else}
+              <button class="ctl glass" aria-label="Назад на {step()} с" use:focusable onclick={() => seekBy(-step())}>
+                <Icon name="rotateCcw" size={30} />
+              </button>
+            {/if}
+            <button class="ctl play" aria-label="Пауза / відтворення" use:focusable={{ autofocus: true }} onclick={toggle}>
+              <Icon name={playing ? "pause" : "play"} size={40} fill />
+            </button>
+            {#if isSeries}
+              <button class="ctl glass" aria-label="Наступна серія" disabled={!nextEp} use:focusable onclick={() => goEp(nextEp)}>
+                <Icon name="skipForward" size={30} fill />
+              </button>
+            {:else}
+              <button class="ctl glass" aria-label="Вперед на {step()} с" use:focusable onclick={() => seekBy(step())}>
+                <Icon name="rotateCw" size={30} />
+              </button>
+            {/if}
+          </div>
+
+          <div class="side right">
+            <button class="ctl glass" aria-label="Налаштування" use:focusable onclick={() => openMenu("root")}>
+              <Icon name="settings" size={30} />
+            </button>
+          </div>
+        </div>
+
+        {#if hasRail}
+          <div
+            class="rail"
+            data-nav-group
+            bind:this={railEl}
+            onfocusin={() => (railFocus = true)}
+            onfocusout={() => (railFocus = false)}
+          >
+            {#each epList as e (e.season + ":" + e.episode)}
+              {@const current = isCurrent(e)}
+              <button class="ep" aria-current={current} use:focusable onclick={() => pickEpisode(e)}>
+                <div class="thumb">
+                  {#if initial.thumb}<img src={initial.thumb} alt="" loading="lazy" />{/if}
+                  <span class="num">{e.episode}</span>
+                  {#if current}
+                    <span class="badge">Зараз</span>
+                    {#if dur}<div class="ep-progress"><div style:width="{(shownTime / dur) * 100}%"></div></div>{/if}
+                  {/if}
+                </div>
+                <p class="ep-title">{epTitle(e)}</p>
+                {#if multiSeason}<p class="ep-sub">Сезон {e.season}</p>{/if}
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </div>
+
+    {#if upNext && nextEp}
+      <button class="upnext glass" class:raised={osd} use:focusable onclick={() => goEp(nextEp)}>
+        <div class="thumb">
+          {#if initial.thumb}<img src={initial.thumb} alt="" />{/if}
+          <span class="num">{nextEp.episode}</span>
+          <div class="countdown" style:width="{(remaining / UP_NEXT_SEC) * 100}%"></div>
+        </div>
+        <div class="upnext-text">
+          <p class="eyebrow">Наступна серія · {remaining} с</p>
+          <p class="upnext-title">{epTitle(nextEp)}</p>
+          {#if !osd}<p class="hint">OK — дивитися · Назад — сховати</p>{/if}
+        </div>
+      </button>
+    {/if}
+  {/if}
+
+  {#if menu}
+    <div class="menu-scrim"></div>
+    <aside class="menu glass" use:navScope>
+      {#key menu}
+        <div class="menu-body" use:focusSelected>
+          {#if menu === "root"}
+            <h2 class="menu-title">Налаштування</h2>
+            {#each rows as r (r.id)}
+              <button class="mrow" use:focusable onclick={() => (menu = r.id)}>
+                <Icon name={r.icon} size={30} />
+                <span class="mtext"><span class="mlabel">{r.label}</span><span class="mvalue">{r.value}</span></span>
+                <Icon name="chevronRight" size={28} />
+              </button>
+            {/each}
+            {#if isSeries}
+              <button
+                class="mrow"
+                role="switch"
+                aria-checked={library.settings.autoplayNext}
+                use:focusable
+                onclick={() => library.updateSettings({ autoplayNext: !library.settings.autoplayNext })}
+              >
+                <Icon name="skipForward" size={30} />
+                <span class="mtext"><span class="mlabel">Наступна серія автоматично</span></span>
+                <span class="switch" class:on={library.settings.autoplayNext}></span>
+              </button>
+            {/if}
+          {:else}
+            <button class="mback" use:focusable onclick={() => (menu = "root")}>
+              <Icon name="chevronLeft" size={30} /><span>{menuTitle}</span>
+            </button>
+            {#each options as o (o.key)}
+              <button class="mrow option" role="menuitemradio" aria-checked={o.selected} use:focusable onclick={o.pick}>
+                <span class="check">{#if o.selected}<Icon name="check" size={28} stroke={2.5} />{/if}</span>
+                <span class="mtext"><span class="mlabel">{o.label}</span></span>
+              </button>
+            {/each}
+            {#if menu === "speed" && avplay}<p class="note">Плеєр телевізора не підтримує дробових швидкостей.</p>{/if}
+          {/if}
+        </div>
+      {/key}
     </aside>
   {/if}
 
   {#if toast}
-    <div class="toast"><Icon name="languages" size={26} />{toast}</div>
+    <div class="toast glass"><Icon name="languages" size={26} />{toast}</div>
   {/if}
 </div>
 
@@ -521,6 +622,9 @@
     z-index: 30;
     background: #000;
     overflow: hidden;
+    --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.07) 100%);
+    --glass-line: rgba(255, 255, 255, 0.18);
+    --glass-solid: rgba(28, 30, 38, 0.72);
   }
   .player.plane {
     background: transparent;
@@ -541,75 +645,347 @@
     justify-content: center;
   }
 
+  /*
+   * «Скло»: напівпрозора заливка з тонким світлим краєм і бліком зверху.
+   * На ТВ відео йде окремою площиною під сторінкою, тож backdrop-filter там нічого не розмиє
+   * і лише навантажить GPU — розмиття вмикаємо тільки в браузері.
+   */
+  .glass {
+    background: var(--glass-solid);
+    background-image: var(--glass-bg);
+    border: 1px solid var(--glass-line);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  .player:not(.plane) .glass {
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
+  }
+
   /* ---------- OSD ---------- */
   .osd {
     position: absolute;
     inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
     transition: opacity var(--dur-slow) var(--ease);
   }
   .osd.hidden {
     opacity: 0;
   }
+  .scrim-top,
+  .scrim-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+  }
+  .scrim-top {
+    top: 0;
+    height: 300px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0) 100%);
+  }
+  .scrim-bottom {
+    bottom: 0;
+    height: 560px;
+    background: linear-gradient(0deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0) 100%);
+    transition: height var(--dur-slow) var(--ease);
+  }
+  .rail-open .scrim-bottom {
+    height: 760px;
+  }
   .top {
-    padding: var(--safe-y) var(--safe-x) var(--s-9);
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.45) 55%, rgba(0, 0, 0, 0) 100%);
+    position: absolute;
+    top: var(--safe-y);
+    left: var(--safe-x);
+    right: var(--safe-x);
   }
   .top h1 {
     font-size: var(--t-xl);
+    font-weight: var(--w-bold);
     line-height: var(--lh-tight);
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   }
   .sub {
     display: flex;
     align-items: center;
-    gap: var(--s-4);
+    gap: var(--s-3);
     margin-top: var(--s-2);
-    color: var(--text-dim);
+    color: rgba(255, 255, 255, 0.75);
     font-size: var(--t-m);
   }
-  .voice {
-    padding: 2px var(--s-3);
-    border-radius: var(--r-s);
-    background: rgba(255, 255, 255, 0.12);
-    color: var(--text);
-    font-size: var(--t-s);
+  .dot {
+    opacity: 0.6;
   }
+
   .bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--safe-y);
     display: flex;
     flex-direction: column;
     gap: var(--s-5);
-    padding: var(--s-9) var(--safe-x) var(--safe-y);
-    background: linear-gradient(0deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0) 100%);
+    padding: 0 var(--safe-x);
+    transition: transform var(--dur-slow) var(--ease);
   }
-  .timeline {
+  /* Ряд серій виглядає з-під кнопок; фокус у ньому піднімає весь блок. */
+  .bottom.with-rail {
+    bottom: 0;
+    transform: translateY(232px);
+  }
+  .rail-open .bottom.with-rail {
+    transform: translateY(0);
+  }
+
+  .times {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: var(--s-3);
+    font-size: var(--t-s);
+    font-variant-numeric: tabular-nums;
+  }
+  .dim {
+    color: rgba(255, 255, 255, 0.7);
+  }
+  .track {
+    position: relative;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.25);
+    transition: height var(--dur-fast) linear;
+  }
+  .track.seeking {
+    height: 10px;
+  }
+  .fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+  .knob {
+    position: absolute;
+    top: 50%;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+  .side {
+    display: flex;
+    gap: var(--s-3);
+  }
+  .side.right {
+    justify-content: flex-end;
+  }
+  .transport {
     display: flex;
     align-items: center;
     gap: var(--s-5);
-    font-size: var(--t-m);
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
   }
-  .time {
-    min-width: 110px;
+  .ctl,
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    transition:
+      transform var(--dur) var(--ease),
+      background-color var(--dur-fast) linear,
+      color var(--dur-fast) linear;
   }
-  .time:last-child {
-    text-align: right;
-    color: var(--text-dim);
+  .ctl {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
   }
-  .bar {
-    flex: 1;
+  .ctl.play {
+    width: 104px;
+    height: 104px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #0b0d12;
   }
-  .controls,
-  .row {
+  .pill {
+    gap: var(--s-3);
+    height: 64px;
+    max-width: 520px;
+    padding: 0 var(--s-5);
+    border-radius: var(--r-pill);
+    font-size: var(--t-s);
+    font-weight: var(--w-medium);
+  }
+  .pill span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ctl:disabled {
+    opacity: 0.35;
+  }
+  .ctl:focus,
+  .pill:focus {
+    background: #fff;
+    color: #0b0d12;
+    transform: scale(1.1);
+  }
+  .ctl.play:focus {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  /* ---------- Ряд серій ---------- */
+  .rail {
+    display: flex;
+    gap: var(--s-5);
+    margin: 0 calc(-1 * var(--safe-x));
+    padding: var(--s-4) var(--safe-x) var(--s-6);
+    overflow-x: auto;
+    scroll-padding: 0 var(--safe-x);
+  }
+  .ep {
+    flex: none;
+    width: 368px;
+    text-align: left;
+    opacity: 0.75;
+    transition:
+      opacity var(--dur-fast) linear,
+      transform var(--dur) var(--ease);
+  }
+  .ep:focus,
+  .ep[aria-current="true"] {
+    opacity: 1;
+  }
+  .ep:focus {
+    transform: scale(1.05);
+  }
+  .thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--r-m);
+    overflow: hidden;
+    background: var(--surface-2);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
+  }
+  .ep:focus .thumb {
+    box-shadow: 0 0 0 var(--focus-width) #fff;
+  }
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 25%;
+    filter: brightness(0.62);
+  }
+  .num {
+    position: absolute;
+    left: var(--s-4);
+    bottom: var(--s-2);
+    font-size: 64px;
+    font-weight: var(--w-bold);
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6);
+  }
+  .badge {
+    position: absolute;
+    top: var(--s-3);
+    left: var(--s-3);
+    padding: 2px var(--s-3);
+    border-radius: var(--r-s);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: var(--t-xs);
+    font-weight: var(--w-bold);
+  }
+  .ep-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.25);
+  }
+  .ep-progress div {
+    height: 100%;
+    background: var(--accent);
+  }
+  .ep-title {
+    margin-top: var(--s-3);
+    font-size: var(--t-s);
+    font-weight: var(--w-medium);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ep-sub {
+    color: rgba(255, 255, 255, 0.65);
+    font-size: var(--t-xs);
+  }
+
+  /* ---------- Наступна серія ---------- */
+  .upnext {
+    position: absolute;
+    right: var(--safe-x);
+    bottom: var(--safe-y);
     display: flex;
     align-items: center;
     gap: var(--s-4);
+    width: 640px;
+    padding: var(--s-3);
+    border-radius: var(--r-l);
+    text-align: left;
+    transition:
+      bottom var(--dur-slow) var(--ease),
+      transform var(--dur) var(--ease);
   }
-  .spacer {
-    flex: 1;
+  .upnext.raised {
+    bottom: 330px;
+  }
+  .upnext:focus {
+    box-shadow: 0 0 0 var(--focus-width) #fff;
+    transform: scale(1.04);
+  }
+  .upnext .thumb {
+    flex: none;
+    width: 256px;
+  }
+  .upnext .num {
+    font-size: 48px;
+  }
+  .countdown {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 6px;
+    background: var(--accent);
+    transition: width 1s linear;
+  }
+  .upnext-text {
+    min-width: 0;
+  }
+  .eyebrow {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: var(--t-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .upnext-title {
+    font-size: var(--t-m);
+    font-weight: var(--w-bold);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .hint {
+    margin-top: var(--s-1);
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--t-xs);
   }
 
   /* ---------- Помилка ---------- */
@@ -633,79 +1009,125 @@
     max-width: 1000px;
     margin-bottom: var(--s-4);
   }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+  }
 
-  /* ---------- Панелі ---------- */
-  .panel-scrim {
+  /* ---------- Меню ---------- */
+  .menu-scrim {
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.65) 55%);
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.55) 100%);
   }
-  .panel {
+  .menu {
     position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 860px;
+    top: var(--safe-y);
+    right: var(--safe-x);
+    max-height: calc(100% - 2 * var(--safe-y));
+    width: 640px;
     display: flex;
     flex-direction: column;
-    padding: var(--safe-y) var(--safe-x) var(--s-6) var(--s-7);
-    background: rgba(11, 13, 18, 0.94);
-    border-left: 1px solid var(--line);
-    box-shadow: var(--shadow-pop);
+    padding: var(--s-5) var(--s-4);
+    border-radius: 28px;
   }
-  .panel-title {
-    display: flex;
-    align-items: center;
-    gap: var(--s-3);
-    font-size: var(--t-xl);
-    margin-bottom: var(--s-5);
-  }
-  .panel-body {
+  .menu-body {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
-    /* Масштаб фокуса (1.06) не обрізається краями прокрутки. */
-    margin: 0 calc(-1 * var(--s-3));
-    padding: 0 var(--s-3);
-    scroll-padding: var(--s-6) 0;
-  }
-  section {
     display: flex;
     flex-direction: column;
-    gap: var(--s-3);
-    padding: var(--s-4) 0;
-    border-bottom: 1px solid var(--line);
+    gap: var(--s-2);
+    overflow-y: auto;
+    padding: var(--s-2);
+    scroll-padding: var(--s-5) 0;
   }
-  section:last-child {
-    border-bottom: 0;
+  .menu-title {
+    padding: var(--s-2) var(--s-4) var(--s-4);
+    font-size: var(--t-l);
+    font-weight: var(--w-bold);
   }
-  h3 {
+  .mrow,
+  .mback {
     display: flex;
     align-items: center;
-    gap: var(--s-3);
+    gap: var(--s-4);
+    min-height: 88px;
+    padding: var(--s-3) var(--s-5);
+    border-radius: var(--r-l);
+    text-align: left;
+    color: #fff;
+    transition:
+      background-color var(--dur-fast) linear,
+      color var(--dur-fast) linear;
+  }
+  .mback {
+    min-height: 72px;
+    font-size: var(--t-l);
+    font-weight: var(--w-bold);
+  }
+  .mrow.option {
+    min-height: 72px;
+  }
+  .mrow:focus,
+  .mback:focus {
+    background: #fff;
+    color: #0b0d12;
+  }
+  .mtext {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .mlabel {
     font-size: var(--t-m);
     font-weight: var(--w-medium);
-    color: var(--text-dim);
   }
-  .chips,
-  .episodes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-3);
-    padding: var(--s-2) 0;
-  }
-  .seasons {
-    margin-bottom: var(--s-4);
-    padding-bottom: var(--s-5);
-    border-bottom: 1px solid var(--line);
-  }
-  .note,
-  .panel-hint {
-    color: var(--text-faint);
+  .mvalue {
     font-size: var(--t-xs);
+    opacity: 0.7;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
-  .panel-hint {
-    padding-top: var(--s-4);
+  .check {
+    width: 28px;
+    flex: none;
+  }
+  .switch {
+    position: relative;
+    flex: none;
+    width: 64px;
+    height: 36px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.25);
+    transition: background-color var(--dur-fast) linear;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform var(--dur) var(--ease);
+  }
+  .switch.on {
+    background: var(--accent);
+  }
+  .switch.on::after {
+    transform: translateX(28px);
+  }
+  .mrow:focus .switch:not(.on) {
+    background: rgba(0, 0, 0, 0.25);
+  }
+  .note {
+    padding: var(--s-3) var(--s-5);
+    color: rgba(255, 255, 255, 0.55);
+    font-size: var(--t-xs);
   }
 
   .toast {
@@ -718,9 +1140,7 @@
     max-width: 900px;
     padding: var(--s-3) var(--s-5);
     border-radius: var(--r-pill);
-    background: var(--surface-3);
     color: var(--text);
     font-size: var(--t-s);
-    box-shadow: var(--shadow-pop);
   }
 </style>

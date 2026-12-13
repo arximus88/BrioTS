@@ -98,6 +98,7 @@
         url: card.url,
         title: d.title,
         poster: d.poster || card.poster,
+        backdrop: backdropReady ? backdropSrc : undefined,
         source: card.source,
         entityType: card.entityType,
         isSeries,

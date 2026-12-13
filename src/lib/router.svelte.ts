@@ -18,6 +18,8 @@ export interface PlayRequest {
   url: string;
   title: string;
   poster: string;
+  /** Широкий кадр (16:9) для прев'ю серій у плеєрі; якщо нема — постер. */
+  backdrop?: string;
   source: MediaCard["source"];
   entityType: string;
   isSeries: boolean;
