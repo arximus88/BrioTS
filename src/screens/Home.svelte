@@ -53,23 +53,7 @@
 </script>
 
 <Screen>
-  {#if hero}
-    <section class="hero">
-      <div class="hero-text">
-        <span class="kicker">Новинка</span>
-        <h1>{hero.title}</h1>
-        <p class="meta">{cardSubtitle(hero)}</p>
-        <div class="actions">
-          <Button variant="primary" icon="play" onclick={() => openCard(hero)}>Дивитись</Button>
-          <Button icon={library.inWatchLater(hero.url) ? "check" : "bookmark"} onclick={() => library.toggleWatchLater(hero)}>
-            {library.inWatchLater(hero.url) ? "У списку" : "Дивитися пізніше"}
-          </Button>
-        </div>
-      </div>
-      {#if hero.poster}<img referrerpolicy="no-referrer" class="hero-poster" src={hero.poster} alt="" />{/if}
-    </section>
-  {/if}
-
+  <!-- Є незавершений перегляд — він перший: найчастіша дія відкриття застосунку. -->
   {#if watching.length}
     <Rail title="Продовжити перегляд">
       {#each watching as p (p.url)}
@@ -82,6 +66,26 @@
         />
       {/each}
     </Rail>
+  {/if}
+
+  {#if hero}
+    <section class="hero">
+      <div class="hero-text">
+        <span class="kicker">Новинка</span>
+        <h1>{hero.title}</h1>
+        <p class="meta">{cardSubtitle(hero)}</p>
+        <div class="actions">
+          <Button variant="primary" icon="info" onclick={() => openCard(hero)}>Докладніше</Button>
+          <Button icon={library.inWatchLater(hero.url) ? "check" : "bookmark"} onclick={() => library.toggleWatchLater(hero)}>
+            {library.inWatchLater(hero.url) ? "У списку" : "Дивитися пізніше"}
+          </Button>
+        </div>
+      </div>
+      {#if hero.poster}<img referrerpolicy="no-referrer" class="hero-poster" src={hero.poster} alt="" />{/if}
+    </section>
+  {:else if loading}
+    <!-- Місце під банер, поки він вантажиться: екран не стрибає, коли банер з'являється. -->
+    <section class="hero skeleton" aria-hidden="true"></section>
   {/if}
 
   {#if later.length}
@@ -126,6 +130,9 @@
     border-radius: var(--r-l);
     background: linear-gradient(110deg, var(--surface-2) 30%, var(--accent-soft));
     overflow: hidden;
+  }
+  .hero.skeleton {
+    background: var(--surface-2);
   }
   .hero-text {
     position: relative;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { availableKeys, details as loadDetails, type MediaDetails } from "../lib/sources";
-  import type { MediaCard } from "../lib/sources/types";
+  import type { Category, MediaCard } from "../lib/sources/types";
+  import { genreFromText, genresFor, type GenreId } from "../lib/sources/genres";
   import { navScope } from "../lib/nav/nav";
   import { cardSubtitle, openCard } from "../lib/open";
   import { router } from "../lib/router.svelte";
@@ -88,7 +89,33 @@
   const posterSrc = $derived(d ? d.poster || card.poster || d.highResPoster || "" : "");
   const backdropSrc = $derived(d?.highResPoster && d.highResPoster !== posterSrc ? d.highResPoster : "");
 
-  const facts = $derived(d ? d.infoTable.filter(([k, v]) => k && v).slice(0, 6) : []);
+  const isGenreKey = (k: string) => /жанр/i.test(k);
+  const facts = $derived(d ? d.infoTable.filter(([k, v]) => k && v && !isGenreKey(k)).slice(0, 5) : []);
+
+  /** Категорія тайтлу — у неї ведуть клікабельні жанри. */
+  const category = $derived.by<Category>(() => {
+    const t = `${card.entityType} ${card.url}`.toLowerCase();
+    if (card.source === "anitube" || /аніме|anime/.test(t)) return "anime";
+    if (/мульт|cartoon/.test(t)) return "cartoons";
+    return isSeries ? "series" : "films";
+  });
+
+  /** Жанри зі сторінки, які вміє фільтрувати каталог цієї категорії. */
+  const genres = $derived.by<Array<{ id: GenreId; label: string }>>(() => {
+    const raw = d?.infoTable.find(([k]) => isGenreKey(k))?.[1] ?? "";
+    const known = new Set(genresFor(category).map((g) => g.id));
+    const out: Array<{ id: GenreId; label: string }> = [];
+    for (const part of raw.split(/[,/|·]/)) {
+      const label = part.trim();
+      const id = genreFromText(label);
+      if (id && known.has(id) && !out.some((g) => g.id === id)) out.push({ id, label: label[0].toUpperCase() + label.slice(1) });
+    }
+    return out.slice(0, 6);
+  });
+
+  function openGenre(id: GenreId) {
+    router.openCategory(category, { genre: id });
+  }
 
   function play(ep?: number, startSec = 0) {
     if (!d) return;
@@ -109,6 +136,14 @@
         meta: { translators: d.translators, seasons: d.seasons, episodes: d.episodes },
       },
     });
+  }
+
+  /** «З початку»: для серіалу — поточна серія з нуля, а не перша серія сезону. */
+  function restart() {
+    if (!progress || !isSeries) return play();
+    translatorId = progress.translatorId ?? translatorId;
+    season = progress.season;
+    play(progress.episode, 0);
   }
 
   function resume() {
@@ -156,21 +191,12 @@
             {#if d.imdbRating}<span class="badge imdb"><Icon name="star" size={20} fill />IMDb {d.imdbRating}</span>{/if}
             {#if isSeries}<span class="badge">{d.seasons.length || 1} сез.</span>{/if}
           </div>
-          {#if d.description}<p class="desc">{d.description}</p>{/if}
-          {#if facts.length}
-            <dl class="facts">
-              {#each facts as [k, v] (k)}
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              {/each}
-            </dl>
-          {/if}
           <div class="actions">
             {#if progress && progress.positionSec > 5}
               <Button variant="primary" icon="play" autofocus onclick={resume}>
                 Продовжити{isSeries ? ` · S${progress.season}E${progress.episode}` : ""}
               </Button>
-              <Button icon="rotateCcw" onclick={() => play()}>З початку</Button>
+              <Button icon="rotateCcw" onclick={restart}>{isSeries ? "Серію з початку" : "З початку"}</Button>
             {:else}
               <Button variant="primary" icon="play" autofocus disabled={!translatorId} onclick={() => play()}>Дивитись</Button>
             {/if}
@@ -180,6 +206,22 @@
           </div>
           {#if !d.translators.length}
             <p class="warn">Жодне джерело не віддало потоків для цього тайтлу.</p>
+          {/if}
+          {#if d.description}<p class="desc">{d.description}</p>{/if}
+          {#if genres.length}
+            <div class="genres" data-nav-group>
+              {#each genres as g (g.id)}
+                <Chip onclick={() => openGenre(g.id)}>{g.label}</Chip>
+              {/each}
+            </div>
+          {/if}
+          {#if facts.length}
+            <dl class="facts">
+              {#each facts as [k, v] (k)}
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              {/each}
+            </dl>
           {/if}
         </div>
       </header>
@@ -334,8 +376,8 @@
     max-width: 1100px;
     color: var(--text-dim);
     display: -webkit-box;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
@@ -359,7 +401,12 @@
   .actions {
     display: flex;
     gap: var(--s-4);
-    margin-top: var(--s-3);
+    margin: var(--s-3) 0 var(--s-2);
+  }
+  .genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-3);
   }
   .warn {
     color: var(--danger);

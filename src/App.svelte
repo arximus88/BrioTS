@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
-  import { onAction } from "./lib/nav/nav";
+  import { onDestroy, tick } from "svelte";
+  import { focusSidebar, onAction } from "./lib/nav/nav";
   import { exitApp } from "./lib/platform/keys";
   import { play } from "./lib/platform/sound";
   import { router } from "./lib/router.svelte";
@@ -17,11 +17,24 @@
   let exitTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Найнижчий обробник: спрацьовує, коли екрани «Назад» не поглинули.
+  // Як у YouTube/Netflix: оверлей → закрити; вміст → бокове меню;
+  // меню не на головній → головна; меню на головній → вихід після повторного натискання.
   const off = onAction((a) => {
     if (a === "ok") play("click");
     if (a !== "back") return false;
+    if (router.overlays.length) {
+      router.close();
+      exitArmed = false;
+      return true;
+    }
+    const inSidebar = Boolean(document.activeElement?.closest('[data-nav-zone="sidebar"]'));
+    if (!inSidebar && focusSidebar()) {
+      exitArmed = false;
+      return true;
+    }
     if (router.back()) {
       exitArmed = false;
+      void tick().then(focusSidebar);
       return true;
     }
     if (exitArmed) {

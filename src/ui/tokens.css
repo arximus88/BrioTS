@@ -28,7 +28,7 @@
 
   /* Типографіка (читається з 3 м) */
   --font: "SamsungOne", "Samsung Sans", "TizenSans", "Roboto", system-ui, sans-serif;
-  --t-xs: 18px;
+  --t-xs: 20px; /* дрібніше з дивана (3 м) не читається */
   --t-s: 21px;
   --t-m: 24px;
   --t-l: 30px;
@@ -50,7 +50,7 @@
   --line-strong: rgba(255, 255, 255, 0.18);
   --text: #f3efe8;
   --text-dim: #a9abb6;
-  --text-faint: #6d7181;
+  --text-faint: #8b8fa0; /* ≈6:1 на --bg: другорядний текст має читатися з дивана */
   --scrim: rgba(6, 7, 10, 0.72);
   --danger: #ff5d6c;
   --ok: #4fd18b;
