@@ -126,6 +126,7 @@
   }
 
   const playBtn = () => document.querySelector<HTMLElement>(".player .ctl.play");
+  const scrubEl = () => document.querySelector<HTMLElement>(".player .scrub");
 
   function hideOsd() {
     osd = false;
@@ -379,18 +380,22 @@
     }
     // Відкрите меню чи екран помилки — звичайна навігація по кнопках.
     if (menu || error) return false;
-    // Серія натискань «вліво/вправо» під час перемотки продовжує перемотку, а не рухає фокус.
-    if (pendingSeek !== null && (a === "left" || a === "right")) {
-      seekBy(a === "left" ? -step() : step());
+    if (!osd) {
+      // Прихований OSD: «вліво/вправо» — перемотка з фокусом на повзунку,
+      // OK — пауза (або наступна серія з картки), вгору/вниз — кнопки керування.
+      if (a === "left" || a === "right") {
+        focusEl(scrubEl());
+        seekBy(a === "left" ? -step() : step());
+      } else if (a === "ok" && upNext) goEp(nextEp);
+      else if (a === "ok") toggle();
+      else {
+        focusEl(playBtn());
+        bumpOsd();
+      }
       return true;
     }
-    if (!osd) {
-      // Прихований OSD: стрілки — перемотка, OK — пауза (або наступна серія з картки), вгору/вниз — керування.
-      if (a === "left") seekBy(-step());
-      else if (a === "right") seekBy(step());
-      else if (a === "ok" && upNext) goEp(nextEp);
-      else if (a === "ok") toggle();
-      else bumpOsd();
+    if ((a === "left" || a === "right") && document.activeElement === scrubEl()) {
+      seekBy(a === "left" ? -step() : step());
       return true;
     }
     bumpOsd();
@@ -499,9 +504,12 @@
             <span>{fmt(shownTime)}</span>
             <span class="dim">{dur ? fmt(dur) : "--:--"}</span>
           </div>
-          <div class="track" class:seeking={pendingSeek !== null}>
-            <div class="fill" style:width="{dur ? (shownTime / dur) * 100 : 0}%"></div>
-            <div class="knob" style:left="{dur ? (shownTime / dur) * 100 : 0}%"></div>
+          <!-- Повзунок: у фокусі «вліво/вправо» перемотують, а не переходять між кнопками. -->
+          <div class="scrub" role="slider" aria-label="Перемотка" aria-valuemin={0} aria-valuemax={Math.round(dur)} aria-valuenow={Math.round(shownTime)} tabindex="-1" use:focusable>
+            <div class="track" class:seeking={pendingSeek !== null}>
+              <div class="fill" style:width="{dur ? (shownTime / dur) * 100 : 0}%"></div>
+              <div class="knob" style:left="{dur ? (shownTime / dur) * 100 : 0}%"></div>
+            </div>
           </div>
         </div>
 
@@ -516,24 +524,22 @@
 
           <div class="transport">
             {#if isSeries}
-              <button class="ctl glass" aria-label="Попередня серія" disabled={!prevEp} use:focusable onclick={() => goEp(prevEp)}>
-                <Icon name="skipBack" size={30} fill />
-              </button>
-            {:else}
-              <button class="ctl glass" aria-label="Назад на {step()} с" use:focusable onclick={() => seekBy(-step())}>
-                <Icon name="rotateCcw" size={30} />
+              <button class="ctl glass small" aria-label="Попередня серія" disabled={!prevEp} use:focusable onclick={() => goEp(prevEp)}>
+                <Icon name="skipBack" size={26} fill />
               </button>
             {/if}
-            <button class="ctl play" aria-label="Пауза / відтворення" use:focusable={{ autofocus: true }} onclick={toggle}>
+            <button class="ctl glass" aria-label="Назад на {step()} с" use:focusable onclick={() => seekBy(-step())}>
+              <Icon name="rotateCcw" size={30} />
+            </button>
+            <button class="ctl glass play" aria-label="Пауза / відтворення" use:focusable={{ autofocus: true }} onclick={toggle}>
               <Icon name={playing ? "pause" : "play"} size={40} fill />
             </button>
+            <button class="ctl glass" aria-label="Вперед на {step()} с" use:focusable onclick={() => seekBy(step())}>
+              <Icon name="rotateCw" size={30} />
+            </button>
             {#if isSeries}
-              <button class="ctl glass" aria-label="Наступна серія" disabled={!nextEp} use:focusable onclick={() => goEp(nextEp)}>
-                <Icon name="skipForward" size={30} fill />
-              </button>
-            {:else}
-              <button class="ctl glass" aria-label="Вперед на {step()} с" use:focusable onclick={() => seekBy(step())}>
-                <Icon name="rotateCw" size={30} />
+              <button class="ctl glass small" aria-label="Наступна серія" disabled={!nextEp} use:focusable onclick={() => goEp(nextEp)}>
+                <Icon name="skipForward" size={26} fill />
               </button>
             {/if}
           </div>
@@ -774,6 +780,12 @@
   .dim {
     color: rgba(255, 255, 255, 0.7);
   }
+  .scrub {
+    display: block;
+    padding: var(--s-3) 0;
+    border-radius: var(--r-s);
+    outline: none;
+  }
   .track {
     position: relative;
     height: 6px;
@@ -789,7 +801,16 @@
     border-radius: inherit;
     background: var(--accent);
   }
+  .scrub:focus .track {
+    height: 10px;
+  }
+  .scrub:focus .knob {
+    background: var(--accent);
+    transform: scale(1.35);
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.25), 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
   .knob {
+    transition: transform var(--dur-fast) var(--ease);
     position: absolute;
     top: 50%;
     width: 22px;
@@ -836,8 +857,10 @@
   .ctl.play {
     width: 104px;
     height: 104px;
-    background: rgba(255, 255, 255, 0.92);
-    color: #0b0d12;
+  }
+  .ctl.small {
+    width: 64px;
+    height: 64px;
   }
   .pill {
     gap: var(--s-3);
@@ -856,15 +879,13 @@
   .ctl:disabled {
     opacity: 0.35;
   }
+  /* Один стан фокусу для всіх кнопок: акцентний колір, як в інших екранах. */
   .ctl:focus,
   .pill:focus {
-    background: #fff;
-    color: #0b0d12;
-    transform: scale(1.1);
-  }
-  .ctl.play:focus {
     background: var(--accent);
+    border-color: var(--accent);
     color: var(--on-accent);
+    transform: scale(1.1);
   }
 
   /* ---------- Ряд серій ---------- */
@@ -901,7 +922,7 @@
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
   }
   .ep:focus .thumb {
-    box-shadow: 0 0 0 var(--focus-width) #fff;
+    box-shadow: 0 0 0 var(--focus-width) var(--accent);
   }
   .thumb img {
     width: 100%;

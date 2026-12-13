@@ -6,6 +6,7 @@
  * - Групи (`data-nav-group`) пам'ятають останній фокус: повертаючись у ряд карток,
  *   потрапляєш на ту саму картку, а не на найближчу геометрично.
  * - Обробники дій (`onAction`) — стек; верхній бачить подію першим і може її поглинути.
+ * - Вліво/вправо — лише в межах ряду; вгору/вниз — найближчий ряд, без діагоналей.
  * - Зони (`data-nav-zone="sidebar" | "content"`): стрілки не виходять за межі зони.
  *   У бокове меню — лише «вліво» з лівого краю вмісту, назад — «вправо».
  *   Вгору/вниз на краю екрана нічого не роблять.
@@ -51,7 +52,7 @@ function candidates(scope: ParentNode): HTMLElement[] {
 export function focusEl(el: HTMLElement | null | undefined): boolean {
   if (!el) return false;
   el.focus({ preventScroll: true });
-  el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  reveal(el);
   const group = el.closest("[data-nav-group]");
   if (group) groupMemory.set(group, el);
   const zone = zoneOf(el);
@@ -104,28 +105,105 @@ export function focusFirst(scope: ParentNode = activeScope()): boolean {
 
 type Dir = "up" | "down" | "left" | "right";
 
-function score(dir: Dir, from: DOMRect, to: DOMRect): number {
+const px = (v: string) => parseFloat(v) || 0;
+
+/**
+ * Прокручує лише справжні скрол-контейнери (overflow: auto|scroll), а не
+ * `overflow: hidden` — scrollIntoView зсував і їх (у плеєрі «їхав» заголовок).
+ * Якщо елемент повністю видно на самому початку/кінці прокрутки, туди й їдемо:
+ * з верхнього ряду видно шапку екрана, з нижнього — його кінець.
+ */
+function reveal(el: HTMLElement): void {
+  const er = el.getBoundingClientRect();
+  const em = getComputedStyle(el);
+  for (let c = el.parentElement; c && c !== document.body; c = c.parentElement) {
+    const cs = getComputedStyle(c);
+    const scrollY = /auto|scroll/.test(cs.overflowY) && c.scrollHeight > c.clientHeight;
+    const scrollX = /auto|scroll/.test(cs.overflowX) && c.scrollWidth > c.clientWidth;
+    if (!scrollX && !scrollY) continue;
+    const cr = c.getBoundingClientRect();
+    const opts: ScrollToOptions = {};
+    if (scrollY) {
+      const top = er.top - cr.top + c.scrollTop - px(cs.scrollPaddingTop) - px(em.scrollMarginTop);
+      const bottom = er.bottom - cr.top + c.scrollTop + px(cs.scrollPaddingBottom) + px(em.scrollMarginBottom);
+      const t = axis(c.scrollTop, c.clientHeight, c.scrollHeight, top, bottom);
+      if (t !== null) opts.top = t;
+    }
+    if (scrollX) {
+      const left = er.left - cr.left + c.scrollLeft - px(cs.scrollPaddingLeft) - px(em.scrollMarginLeft);
+      const right = er.right - cr.left + c.scrollLeft + px(cs.scrollPaddingRight) + px(em.scrollMarginRight);
+      const t = axis(c.scrollLeft, c.clientWidth, c.scrollWidth, left, right);
+      if (t !== null) opts.left = t;
+    }
+    if (opts.top !== undefined || opts.left !== undefined) c.scrollTo(opts);
+  }
+}
+
+/** Докручує вертикальні скрол-контейнери елемента до початку (up) чи кінця (down). */
+function toEdge(el: HTMLElement, dir: "up" | "down"): void {
+  for (let c = el.parentElement; c && c !== document.body; c = c.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(c).overflowY) && c.scrollHeight > c.clientHeight) {
+      c.scrollTo({ top: dir === "up" ? 0 : c.scrollHeight });
+    }
+  }
+}
+
+/** Нова позиція прокрутки по одній осі або null, якщо елемент і так видно. */
+function axis(pos: number, view: number, total: number, start: number, end: number): number | null {
+  const max = total - view;
+  const lo = end - view; // мінімальна позиція, за якої видно кінець елемента
+  const hi = start; // максимальна, за якої видно початок
+  if (pos >= lo && pos <= hi) return null;
+  if (pos > hi) return lo <= 0 ? 0 : Math.max(0, hi);
+  return hi >= max ? max : Math.min(max, Math.max(lo, 0));
+}
+
+/**
+ * Вліво/вправо — лише в межах свого ряду (вертикальне перекриття), без діагоналей.
+ * Вгору/вниз — найближчий ряд у цьому напрямку, у ньому найближчий по горизонталі.
+ */
+function pick(dir: Dir, from: DOMRect, list: HTMLElement[], cur: HTMLElement): HTMLElement | null {
   const fcx = from.left + from.width / 2;
   const fcy = from.top + from.height / 2;
-  const tcx = to.left + to.width / 2;
-  const tcy = to.top + to.height / 2;
-  let primary: number;
-  let overlap: number;
-  let offset: number;
-  if (dir === "left" || dir === "right") {
-    primary = dir === "right" ? to.left - from.right : from.left - to.right;
-    if ((dir === "right" ? tcx <= fcx : tcx >= fcx) || primary < -from.width / 2) return Infinity;
-    overlap = Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top);
-    offset = Math.abs(tcy - fcy);
-  } else {
-    primary = dir === "down" ? to.top - from.bottom : from.top - to.bottom;
-    if ((dir === "down" ? tcy <= fcy : tcy >= fcy) || primary < -from.height / 2) return Infinity;
-    overlap = Math.min(from.right, to.right) - Math.max(from.left, to.left);
-    offset = Math.abs(tcx - fcx);
+  type C = { el: HTMLElement; r: DOMRect; p: number };
+  const cands: C[] = [];
+  for (const el of list) {
+    if (el === cur) continue;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    if (dir === "left" || dir === "right") {
+      const overlap = Math.min(from.bottom, r.bottom) - Math.max(from.top, r.top);
+      if (overlap <= Math.min(from.height, r.height) * 0.3) continue;
+      if (dir === "right" ? cx <= fcx : cx >= fcx) continue;
+      const p = dir === "right" ? r.left - from.right : from.left - r.right;
+      cands.push({ el, r, p: Math.max(0, p) + Math.abs(cy - fcy) * 0.1 });
+    } else {
+      if (dir === "down" ? cy <= fcy + 1 : cy >= fcy - 1) continue;
+      const p = dir === "down" ? r.top - from.bottom : from.top - r.bottom;
+      if (p < -from.height / 2) continue;
+      cands.push({ el, r, p: Math.max(0, p) });
+    }
   }
-  const p = Math.max(0, primary);
-  // Елементи на тій самій «лінії» завжди виграють у діагональних.
-  return overlap > 0 ? p + offset * 0.1 : 10_000 + p + offset * 2;
+  if (!cands.length) return null;
+  if (dir === "left" || dir === "right") {
+    return cands.reduce((a, b) => (b.p < a.p ? b : a)).el;
+  }
+  // Найближчий ряд: усе, що починається в межах половини висоти найближчого елемента.
+  const near = cands.reduce((a, b) => (b.p < a.p ? b : a));
+  const tol = near.p + near.r.height / 2;
+  let best: C | null = null;
+  let bestH = Infinity;
+  for (const c of cands) {
+    if (c.p > tol) continue;
+    const gap = Math.max(0, c.r.left - from.right, from.left - c.r.right);
+    const h = gap + Math.abs(c.r.left + c.r.width / 2 - fcx) * 0.01;
+    if (h < bestH) {
+      bestH = h;
+      best = c;
+    }
+  }
+  return best?.el ?? near.el;
 }
 
 export function move(dir: Dir): boolean {
@@ -141,29 +219,27 @@ export function move(dir: Dir): boolean {
   if (inSidebar && dir === "right") return focusContent();
   if (zone) list = list.filter((el) => zone.contains(el));
 
-  const from = cur.getBoundingClientRect();
-  let best: HTMLElement | null = null;
-  let bestScore = Infinity;
-  for (const el of list) {
-    if (el === cur) continue;
-    const s = score(dir, from, el.getBoundingClientRect());
-    if (s < bestScore) {
-      bestScore = s;
-      best = el;
-    }
-  }
+  let best = pick(dir, cur.getBoundingClientRect(), list, cur);
 
-  // «Вліво» з лівого краю вмісту — у меню. Діагональні сусіди тут не рахуються:
-  // інакше з крайньої картки нижнього ряду фокус стрибає вгору-вліво.
-  if (zone && !inSidebar && dir === "left" && (!best || bestScore >= 10_000)) return focusSidebar();
-  if (!best) return false;
+  // «Вліво» з лівого краю вмісту — у меню.
+  if (zone && !inSidebar && dir === "left" && !best) return focusSidebar();
+  if (!best) {
+    // Верхній/нижній ряд: докручуємо екран до кінця, щоб не лишався обрізаним.
+    if (dir === "up" || dir === "down") toEdge(cur, dir);
+    return false;
+  }
 
   // Входимо в іншу групу — повертаємось на запам'ятований елемент.
   const curGroup = cur.closest("[data-nav-group]");
   const nextGroup = best.closest("[data-nav-group]");
   if (nextGroup && nextGroup !== curGroup) {
     const remembered = groupMemory.get(nextGroup);
+    // Уперше в ряду — на вибраний пункт (поточна озвучка, сезон, серія), якщо він є.
+    const chosen = nextGroup.querySelector<HTMLElement>(
+      "[data-nav][aria-pressed='true'], [data-nav][aria-current='true'], [data-nav][aria-checked='true']",
+    );
     if (remembered && remembered.isConnected && visible(remembered)) best = remembered;
+    else if (chosen && visible(chosen)) best = chosen;
   }
   return focusEl(best);
 }
