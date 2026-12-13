@@ -6,6 +6,9 @@
  * - Групи (`data-nav-group`) пам'ятають останній фокус: повертаючись у ряд карток,
  *   потрапляєш на ту саму картку, а не на найближчу геометрично.
  * - Обробники дій (`onAction`) — стек; верхній бачить подію першим і може її поглинути.
+ * - Зони (`data-nav-zone="sidebar" | "content"`): стрілки не виходять за межі зони.
+ *   У бокове меню — лише «вліво» з лівого краю вмісту, назад — «вправо».
+ *   Вгору/вниз на краю екрана нічого не роблять.
  */
 import { actionOf, isTextField, type Action } from "../platform/keys";
 
@@ -51,14 +54,52 @@ export function focusEl(el: HTMLElement | null | undefined): boolean {
   el.scrollIntoView({ block: "nearest", inline: "nearest" });
   const group = el.closest("[data-nav-group]");
   if (group) groupMemory.set(group, el);
+  const zone = zoneOf(el);
+  if (zone) zoneMemory.set(zone, el);
   return true;
 }
 
-/** Фокус на `data-nav-autofocus` у шарі або на перший доступний елемент. */
-export function focusFirst(scope: ParentNode = activeScope()): boolean {
+const SIDEBAR = '[data-nav-zone="sidebar"]';
+const CONTENT = '[data-nav-zone="content"]';
+const zoneMemory = new WeakMap<Element, HTMLElement>();
+/** Користувач вибрав розділ, а вміст ще вантажиться: перший елемент забере фокус з меню. */
+let enterPending = false;
+
+function zoneOf(el: Element): Element | null {
+  return el.closest("[data-nav-zone]");
+}
+
+/** Пункт меню поточного розділу (або той, де фокус був востаннє). */
+export function focusSidebar(): boolean {
+  const bar = document.querySelector<HTMLElement>(SIDEBAR);
+  if (!bar) return false;
+  const cur = bar.querySelector<HTMLElement>("[aria-current='page']");
+  return focusEl(cur && visible(cur) ? cur : candidates(bar)[0]);
+}
+
+/** Повертає фокус у вміст екрана: туди, де він був, або на перший елемент. */
+export function focusContent(): boolean {
+  const zone = document.querySelector<HTMLElement>(CONTENT);
+  if (!zone) return false;
+  const last = zoneMemory.get(zone);
+  if (last && last.isConnected && visible(last)) return focusEl(last);
+  enterPending = !focusFirstIn(zone);
+  return !enterPending;
+}
+
+function focusFirstIn(scope: ParentNode): boolean {
   const auto = scope.querySelector<HTMLElement>("[data-nav-autofocus]");
   if (auto && visible(auto)) return focusEl(auto);
   return focusEl(candidates(scope)[0]);
+}
+
+/**
+ * Фокус на `data-nav-autofocus` у шарі або на перший доступний елемент.
+ * Без модалок — лише у вмісті екрана: бокове меню ніколи не «ловить» фокус саме.
+ */
+export function focusFirst(scope: ParentNode = activeScope()): boolean {
+  if (scope === document) return focusContent() || focusSidebar();
+  return focusFirstIn(scope);
 }
 
 type Dir = "up" | "down" | "left" | "right";
@@ -88,10 +129,17 @@ function score(dir: Dir, from: DOMRect, to: DOMRect): number {
 }
 
 export function move(dir: Dir): boolean {
+  enterPending = false;
   const scope = activeScope();
   const cur = document.activeElement as HTMLElement | null;
-  const list = candidates(scope);
+  let list = candidates(scope);
   if (!cur || !cur.hasAttribute("data-nav") || !list.includes(cur)) return focusFirst(scope);
+
+  // Зони діють лише на базовому шарі (без модалок).
+  const zone = scope === document ? zoneOf(cur) : null;
+  const inSidebar = Boolean(zone?.matches(SIDEBAR));
+  if (inSidebar && dir === "right") return focusContent();
+  if (zone) list = list.filter((el) => zone.contains(el));
 
   const from = cur.getBoundingClientRect();
   let best: HTMLElement | null = null;
@@ -104,6 +152,10 @@ export function move(dir: Dir): boolean {
       best = el;
     }
   }
+
+  // «Вліво» з лівого краю вмісту — у меню. Діагональні сусіди тут не рахуються:
+  // інакше з крайньої картки нижнього ряду фокус стрибає вгору-вліво.
+  if (zone && !inSidebar && dir === "left" && (!best || bestScore >= 10_000)) return focusSidebar();
   if (!best) return false;
 
   // Входимо в іншу групу — повертаємось на запам'ятований елемент.
@@ -114,6 +166,18 @@ export function move(dir: Dir): boolean {
     if (remembered && remembered.isConnected && visible(remembered)) best = remembered;
   }
   return focusEl(best);
+}
+
+/** Курсор у полі вводу на краю тексту — стрілка вже не рухає курсор, а переводить фокус. */
+function caretAtEdge(el: HTMLElement, dir: "left" | "right"): boolean {
+  if (!(el instanceof HTMLInputElement)) return false;
+  try {
+    const { selectionStart: a, selectionEnd: b, value } = el;
+    if (a === null || b === null || a !== b) return false;
+    return dir === "left" ? a === 0 : a === value.length;
+  } catch {
+    return true; // типи полів без виділення
+  }
 }
 
 function onKeyDown(e: KeyboardEvent): void {
@@ -128,7 +192,8 @@ function onKeyDown(e: KeyboardEvent): void {
   }
 
   const active = document.activeElement as HTMLElement | null;
-  if (isTextField(active) && (a === "left" || a === "right")) return; // курсор у полі вводу
+  // Курсор у полі вводу — рухаємо його, доки не дійде до краю тексту.
+  if (isTextField(active) && (a === "left" || a === "right") && !caretAtEdge(active!, a)) return;
   if (a === "up" || a === "down" || a === "left" || a === "right") {
     e.preventDefault();
     move(a);
@@ -154,6 +219,17 @@ export function focusable(node: HTMLElement, opts: { autofocus?: boolean } = {})
   if (opts.autofocus) {
     node.setAttribute("data-nav-autofocus", "");
     queueMicrotask(() => focusEl(node));
+  } else if (!node.closest(SIDEBAR)) {
+    // Фокус ніде (екран щойно відкрився чи дані довантажились) — перший елемент
+    // вмісту бере його сам. Так фокус не губиться й не падає в меню.
+    queueMicrotask(() => {
+      const a = document.activeElement;
+      if (!node.isConnected) return;
+      const idle = !a || a === document.body || (enterPending && Boolean(a.closest(SIDEBAR)));
+      if (!idle) return;
+      const scope = activeScope();
+      if (scope === document ? node.closest(CONTENT) : scope.contains(node)) focusFirst(scope);
+    });
   }
   return {
     destroy() {

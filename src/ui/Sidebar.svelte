@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { focusable } from "../lib/nav/nav";
+  import { tick } from "svelte";
+  import { focusable, focusContent, onAction } from "../lib/nav/nav";
   import { router, type Tab } from "../lib/router.svelte";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons/icons";
@@ -14,9 +15,28 @@
     { tab: "library", icon: "bookmark", label: "Моє" },
     { tab: "settings", icon: "settings", label: "Налаштування" },
   ];
+
+  // Пункти меню лише підсвічуються при переміщенні; розділ відкривають OK або «вправо».
+  async function open(tab: Tab) {
+    if (router.tab !== tab) {
+      router.go(tab);
+      await tick();
+    }
+    focusContent();
+  }
+
+  $effect(() =>
+    onAction((a) => {
+      const el = document.activeElement as HTMLElement | null;
+      const tab = el?.closest<HTMLElement>(".sidebar [data-tab]")?.dataset.tab as Tab | undefined;
+      if (!tab || a !== "right") return false;
+      void open(tab);
+      return true;
+    }),
+  );
 </script>
 
-<nav class="sidebar" data-nav-group>
+<nav class="sidebar" data-nav-zone="sidebar">
   <div class="brand">R<b>·</b></div>
   <ul>
     {#each ITEMS as it (it.tab)}
@@ -24,9 +44,10 @@
         <button
           class="item"
           class:active={router.tab === it.tab}
-          use:focusable={{ autofocus: it.tab === "home" }}
-          onclick={() => router.go(it.tab)}
-          onfocus={() => router.tab !== it.tab && it.tab !== "search" && it.tab !== "settings" && router.go(it.tab)}
+          aria-current={router.tab === it.tab ? "page" : undefined}
+          data-tab={it.tab}
+          use:focusable
+          onclick={() => open(it.tab)}
         >
           <Icon name={it.icon} size={34} />
           <span class="label">{it.label}</span>

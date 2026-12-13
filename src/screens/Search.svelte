@@ -1,6 +1,6 @@
 <script lang="ts">
   import { autocomplete, searchCorrected, type MediaCard, type SearchItem } from "../lib/sources";
-  import { focusable, focusFirst } from "../lib/nav/nav";
+  import { focusEl, focusable, focusFirst } from "../lib/nav/nav";
   import { cardSubtitle, openCard } from "../lib/open";
   import { library } from "../lib/store/library.svelte";
   import Button from "../ui/Button.svelte";
@@ -20,6 +20,9 @@
   let searching = $state(false);
   let error = $state("");
   let input: HTMLInputElement;
+  let bar: HTMLElement;
+  /** Після закриття клавіатури — на «Знайти»: фокус не повинен лишатись «ніде». */
+  const focusSearchButton = () => focusEl(bar?.querySelector<HTMLElement>("button[data-nav]"));
   let seq = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -59,7 +62,12 @@
     } catch (e) {
       if (my === seq) error = e instanceof Error ? e.message : String(e);
     } finally {
-      if (my === seq) searching = false;
+      if (my === seq) {
+        searching = false;
+        queueMicrotask(() => {
+          if (document.activeElement === document.body) focusSearchButton();
+        });
+      }
     }
   }
 
@@ -70,12 +78,13 @@
       void run(query);
     } else if (e.keyCode === 65385) {
       input.blur();
+      focusSearchButton();
     }
   }
 </script>
 
 <Screen title="Пошук">
-  <div class="bar">
+  <div class="bar" bind:this={bar}>
     <label class="field">
       <Icon name="search" size={32} />
       <input

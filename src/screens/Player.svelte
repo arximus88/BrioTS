@@ -42,6 +42,8 @@
   let menu = $state<Menu>(null);
   let railFocus = $state(false);
   let upNextDismissed = $state(false);
+  /** Рядок кореневого меню, з якого відкрили підменю: «Назад» повертає на нього. */
+  let returnRow: Menu = null;
   let keys = $state<Set<string>>(new Set());
   let toast = $state("");
 
@@ -135,7 +137,8 @@
     osd = true;
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
-      if (pstate === "playing" && !menu) hideOsd();
+      // Не ховаємо, поки людина перемотує чи гортає серії.
+      if (pstate === "playing" && !menu && pendingSeek === null && !railFocus) hideOsd();
     }, 5000);
   }
 
@@ -234,6 +237,7 @@
       if (pendingSeek !== null) player?.seek(pendingSeek);
       cur = pendingSeek ?? cur;
       pendingSeek = null;
+      bumpOsd();
     }, 700);
   }
 
@@ -276,6 +280,11 @@
     menu = m;
     osd = true;
     clearTimeout(hideTimer);
+  }
+
+  function backToRoot() {
+    returnRow = menu;
+    menu = "root";
   }
 
   function closeMenu() {
@@ -335,7 +344,7 @@
     switch (a) {
       case "back":
         if (menu === "root") closeMenu();
-        else if (menu) menu = "root";
+        else if (menu) backToRoot();
         else if (error) close();
         else if (upNext && !osd) upNextDismissed = true;
         else if (osd && pstate === "playing") hideOsd();
@@ -370,6 +379,11 @@
     }
     // Відкрите меню чи екран помилки — звичайна навігація по кнопках.
     if (menu || error) return false;
+    // Серія натискань «вліво/вправо» під час перемотки продовжує перемотку, а не рухає фокус.
+    if (pendingSeek !== null && (a === "left" || a === "right")) {
+      seekBy(a === "left" ? -step() : step());
+      return true;
+    }
     if (!osd) {
       // Прихований OSD: стрілки — перемотка, OK — пауза (або наступна серія з картки), вгору/вниз — керування.
       if (a === "left") seekBy(-step());
@@ -390,7 +404,15 @@
 
   /** Фокус на обраному пункті підменю (або першому рядку кореневого меню). */
   function focusSelected(node: HTMLElement) {
-    const t = setTimeout(() => focusEl(node.querySelector<HTMLElement>("[role='menuitemradio'][aria-checked='true']") ?? node.querySelector<HTMLElement>("[data-nav]")));
+    const row = returnRow;
+    returnRow = null;
+    const t = setTimeout(() =>
+      focusEl(
+        (row && node.querySelector<HTMLElement>(`[data-row='${row}']`)) ??
+          node.querySelector<HTMLElement>("[role='menuitemradio'][aria-checked='true']") ??
+          node.querySelector<HTMLElement>("[data-nav]"),
+      ),
+    );
     return { destroy: () => clearTimeout(t) };
   }
 
@@ -403,7 +425,8 @@
           pstate = s;
           if (s === "ended") {
             saveProgress();
-            if (library.settings.autoplayNext && nextEp) goEp(nextEp);
+            // «Назад» на картці наступної серії скасовує автоперехід для цієї серії.
+            if (library.settings.autoplayNext && nextEp && !upNextDismissed) goEp(nextEp);
             else osd = true;
           }
           if (s === "paused") osd = true;
@@ -555,12 +578,16 @@
         <div class="thumb">
           {#if initial.thumb}<img src={initial.thumb} alt="" />{/if}
           <span class="num">{nextEp.episode}</span>
-          <div class="countdown" style:width="{(remaining / UP_NEXT_SEC) * 100}%"></div>
+          {#if library.settings.autoplayNext}<div class="countdown" style:width="{(remaining / UP_NEXT_SEC) * 100}%"></div>{/if}
         </div>
         <div class="upnext-text">
-          <p class="eyebrow">Наступна серія · {remaining} с</p>
+          <p class="eyebrow">
+            {library.settings.autoplayNext ? `Наступна серія через ${remaining} с` : "Наступна серія"}
+          </p>
           <p class="upnext-title">{epTitle(nextEp)}</p>
-          {#if !osd}<p class="hint">OK — дивитися · Назад — сховати</p>{/if}
+          {#if !osd}
+            <p class="hint">OK — дивитися · Назад — {library.settings.autoplayNext ? "скасувати автоперехід" : "сховати"}</p>
+          {/if}
         </div>
       </button>
     {/if}
@@ -574,7 +601,7 @@
           {#if menu === "root"}
             <h2 class="menu-title">Налаштування</h2>
             {#each rows as r (r.id)}
-              <button class="mrow" use:focusable onclick={() => (menu = r.id)}>
+              <button class="mrow" data-row={r.id} use:focusable onclick={() => (menu = r.id)}>
                 <Icon name={r.icon} size={30} />
                 <span class="mtext"><span class="mlabel">{r.label}</span><span class="mvalue">{r.value}</span></span>
                 <Icon name="chevronRight" size={28} />
@@ -594,7 +621,7 @@
               </button>
             {/if}
           {:else}
-            <button class="mback" use:focusable onclick={() => (menu = "root")}>
+            <button class="mback" use:focusable onclick={backToRoot}>
               <Icon name="chevronLeft" size={30} /><span>{menuTitle}</span>
             </button>
             {#each options as o (o.key)}

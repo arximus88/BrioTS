@@ -4,7 +4,7 @@
   let { title, children }: { title?: string; children: Snippet } = $props();
 </script>
 
-<main class="screen">
+<main class="screen" data-nav-zone="content">
   {#if title}<h1>{title}</h1>{/if}
   {@render children()}
 </main>
