@@ -17,6 +17,8 @@
   let results = $state<MediaCard[] | null>(null);
   /** Виправлений запит, якщо результати показано для нього, а не для введеного. */
   let corrected = $state("");
+  /** Запит, за яким показано результати: видно, що саме дійшло з клавіатури ТВ. */
+  let searched = $state("");
   let searching = $state(false);
   let error = $state("");
   let input: HTMLInputElement;
@@ -51,6 +53,7 @@
     error = "";
     results = null;
     corrected = "";
+    searched = t;
     library.rememberSearch(t);
     input?.blur();
     try {
@@ -71,11 +74,38 @@
     }
   }
 
+  /*
+   * Екранна клавіатура Samsung тримає останнє слово в «композиції» (підказки T9), і keydown
+   * «Готово» приходить раніше, ніж це слово потрапляє в поле. Тому шукаємо не одразу, а коли
+   * композиція завершилась, і беремо текст прямо з поля, а не з `query` (там може бути старий).
+   */
+  let composing = false;
+  let submitPending = false;
+  let submitTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function submit() {
+    clearTimeout(submitTimer);
+    submitPending = false;
+    void run(input?.value ?? query);
+  }
+
+  function requestSubmit(e: KeyboardEvent) {
+    submitPending = true;
+    clearTimeout(submitTimer);
+    // compositionend зазвичай приходить одразу; таймер — на випадок, якщо його не буде.
+    submitTimer = setTimeout(submit, composing || e.isComposing ? 400 : 60);
+  }
+
+  function onCompositionEnd() {
+    composing = false;
+    if (submitPending) setTimeout(submit, 0);
+  }
+
   function onKeydown(e: KeyboardEvent) {
     // 13 — Enter, 65376 — «Готово» на екранній клавіатурі Samsung, 65385 — «Скасувати».
     if (e.keyCode === 13 || e.keyCode === 65376) {
       e.preventDefault();
-      void run(query);
+      requestSubmit(e);
     } else if (e.keyCode === 65385) {
       input.blur();
       focusSearchButton();
@@ -96,9 +126,11 @@
         use:focusable={{ autofocus: true }}
         oninput={onInput}
         onkeydown={onKeydown}
+        oncompositionstart={() => (composing = true)}
+        oncompositionend={onCompositionEnd}
       />
     </label>
-    <Button variant="primary" icon="search" onclick={() => run(query)}>Знайти</Button>
+    <Button variant="primary" icon="search" onclick={() => run(input?.value ?? query)}>Знайти</Button>
   </div>
 
   {#if suggestions.length}
@@ -123,9 +155,9 @@
     <Message title="Пошук не вдався" text={error} />
   {:else if results}
     {#if results.length}
-      {#if corrected}
-        <p class="corrected">Показано результати для «{corrected}»</p>
-      {/if}
+      <p class="corrected">
+        {#if corrected}Показано результати для «{corrected}» (шукали «{searched}»){:else}Результати за запитом «{searched}»{/if}
+      </p>
       <div class="results">
         <Grid>
           {#each results as c (c.url)}
@@ -134,7 +166,7 @@
         </Grid>
       </div>
     {:else}
-      <Message icon="search" title="Нічого не знайдено" text="Спробуйте іншу назву або оригінальну англійською." />
+      <Message icon="search" title="За запитом «{searched}» нічого не знайдено" text="Спробуйте іншу назву або оригінальну англійською." />
     {/if}
   {/if}
 </Screen>
