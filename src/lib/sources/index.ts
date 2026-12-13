@@ -12,13 +12,14 @@ import { suggestTitlesForQuery } from "./tmdb";
 import { cleanInfoTable } from "./scrape-utils";
 import { uafix } from "./uafix";
 import { uakino } from "./uakino";
+import { uaserialtop } from "./uaserialtop";
 import { uaserials } from "./uaserials";
 import { ratingValue, sortOf } from "./genres";
 import type { CatalogQuery, Category, DetailsResult, MediaCard, MediaDetails, SearchItem, Source, StreamData } from "./types";
 
 export type { CatalogQuery, CatalogSort, Category, MediaCard, MediaDetails, SearchItem, StreamData } from "./types";
 
-export const SOURCES: Source[] = [eneyida, uaserials, uafix, anitube, uakino];
+export const SOURCES: Source[] = [eneyida, uaserials, uafix, anitube, uakino, uaserialtop];
 
 const ALT_TIMEOUT_MS = 4_000;
 const MAX_ALTS = 3;
@@ -86,7 +87,7 @@ export function homeFeed(page = 1): Promise<MediaCard[]> {
  * Джерела каталогів. Кожне мусить розуміти `CatalogQuery` (жанр/рік/сортування) і повертати []
  * на запит, якого не вміє, — інакше нефільтровані картки змішаються з відфільтрованими.
  */
-const CATALOG_SOURCES: Source[] = [eneyida, uaserials, uafix, anitube, uakino];
+const CATALOG_SOURCES: Source[] = [eneyida, uaserials, uafix, anitube, uakino, uaserialtop];
 
 /** Картки з оцінкою — першими, за спаданням; решта зберігає порядок джерел. */
 export function sortByRating(cards: MediaCard[]): MediaCard[] {
@@ -309,6 +310,7 @@ const PREFIX_TO_SOURCE: Array<[string, Source]> = [
   ["eneyida:", eneyida],
   ["anitube:", anitube],
   ["uakino:", uakino],
+  ["uast:", uaserialtop],
 ];
 
 function sourceForTranslator(translatorId: string): Source | undefined {

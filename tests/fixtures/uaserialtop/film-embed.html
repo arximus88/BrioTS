@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ua">
+<head>
+    <meta charset="UTF-8" />
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="preconnect" href="https://ashdi.vip" crossorigin="anonymous" />
+
+    <link rel="preload" href="/dist/index.css?v=4.1.7" as="style" />
+    <link rel="stylesheet" href="/dist/index.css?v=4.1.7" />
+    <style>
+        :root {
+            --main-color: #DA2130;
+            --main-color-rgb: 218,33,48;
+        }
+    </style>
+</head>
+<body class="embed">
+<div class="player embed">
+    <div class="player__background flex column center">
+        <div class="tabs__wrap flex between" id="tabs">
+            <div class="players__tabs tabs flex start stretch activated gap--4 mr--4" id="player-tabs">
+                                                                                                                                                                            <div class="tab flex active" data-player-id="ashdi" data-base-url="">
+                                                            <span>Плеєр 1</span>
+                                                                                </div>
+                                                                                                                    <div class="tab flex " data-player-id="vidsrc" data-base-url="">
+                                                            <span>Оригінал</span>
+                                                                                </div>
+                                                                                                                                                                                                                                    
+                                                                                                                                                                                                            <div class="tab tab--trailer flex" data-player-id="trailer" data-base-url="https://www.youtube.com/embed/zuZnRUcoWos">Трейлер</div>
+                                                </div>
+
+                                                                                                                                                                        <div class="voices__wrap select2__wrapper flex" data-player-id="ashdi">
+                        <select class="voices__select" style="opacity: 0;">
+                                                                                                                                                                                                            <option data-type="link" value="https://ashdi.vip/vod/8402">НЛО-ТВ</option>
+                                                                                                                                                                                                                                                                                                                    <option data-type="link" value="https://ashdi.vip/vod/216208">Monster Mix</option>
+                                                                                                                                                            </select>
+                    </div>
+                                                                                            <div class="voices__wrap select2__wrapper flex" data-player-id="vidsrc">
+                        <select class="voices__select" style="opacity: 0;">
+                                                                                                <option data-type="link" value="https://vidsrc-embed.su/embed/movie?tmdb=49018">Оригінал</option>
+                                                                                    </select>
+                    </div>
+                            
+                                                                                                                                                
+                                                                                                                                                        </div>
+
+        <div class="video-holder flex stretch">
+            <div id="container" class="video flex absolute__fill">
+                <iframe loading="lazy" class="absolute__fill" id="player" allowfullscreen frameborder="0" scrolling="no" data-duration="2326"></iframe>
+                
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="page__logger"></div>
+
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-KYXVJN8DBJ"></script>
+<script>
+    window.dataLayer = window.dataLayer || []
+
+    function gtag() {
+        dataLayer.push(arguments)
+    }
+
+    gtag('js', new Date())
+    gtag('config', 'G-KYXVJN8DBJ')
+    // gtag('event', 'sign_up', { 'method': 'email' });
+</script>
+<script>
+    window.SERIAL_DATA = {
+        id: 2577,
+        season: 1,
+        episode: 1,
+        episodes: [{"title":"\u0421\u0435\u0440\u0456\u044f ashdi","src":[{"name":"\u041d\u041b\u041e-\u0422\u0412","link":"https:\/\/ashdi.vip\/vod\/8402"},{"name":"Monster Mix","link":"https:\/\/ashdi.vip\/vod\/216208"}]},{"title":"\u0421\u0435\u0440\u0456\u044f tortuga_new","src":[{"name":"\u0411\u0430\u0433\u0430\u0442\u043e\u0433\u043e\u043b\u043e\u0441\u0438\u0439 \u0437\u0430\u043a\u0430\u0434\u0440\u043e\u0432\u0438\u0439","link":"https:\/\/tortuga.tw\/vod\/34565"}]},{"title":"\u0421\u0435\u0440\u0456\u044f vidsrc","src":[{"name":"\u041e\u0440\u0438\u0433\u0456\u043d\u0430\u043b","link":"https:\/\/vidsrc-embed.su\/embed\/movie?tmdb=49018"}]},{"title":"\u0421\u0435\u0440\u0456\u044f voidboost","src":[{"name":"\u0411\u0430\u0433\u0430\u0442\u043e\u0433\u043e\u043b\u043e\u0441\u0438\u0439","link":"https:\/\/voidboost.net\/embed\/tt1591095,495892,id50483?t=564&nocontrols=1&plang=ua&poster=1&cc=en"},{"name":"(\u041d\u041b\u041e TV)","link":"https:\/\/voidboost.net\/embed\/tt1591095,495892,id50483?t=664&nocontrols=1&plang=ua&poster=1&cc=en"},{"name":"\u041e\u0440\u0438\u0433\u0456\u043d\u0430\u043b(\u0441\u0443\u0431\u0442\u0438\u0442\u0440\u0438)","link":"https:\/\/voidboost.net\/embed\/tt1591095,495892,id50483?t=20&nocontrols=1&plang=ua&poster=1&cc=en"}]}],
+        isAdsDisabled: false    }
+</script>
+
+<script src="/plugins/jquery.min.js"></script>
+<script src="/plugins/select2.min.js"></script>
+<script src="/dist/player.min.js?v=4.1.8"></script>
+</body>
+</html>

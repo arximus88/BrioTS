@@ -109,6 +109,7 @@ function providerTag(url: string): string {
   if (low.includes("uafix.")) return "uafix";
   if (low.includes("anitube.")) return "anitube";
   if (low.includes("uakino.")) return "uakino";
+  if (low.includes("uaserial.top")) return "uaserialtop";
   return "other";
 }
 
@@ -292,7 +293,9 @@ export function disambiguateTranslatorNames(translators: Translator[]): void {
             ? "AniTube"
             : tr.id.startsWith("uakino:")
               ? "UAKino"
-              : null;
+              : tr.id.startsWith("uast:")
+                ? "UASerial"
+                : null;
     if (tag && !tr.name.includes(tag)) tr.name = `${tr.name} • ${tag}`;
   }
 }
