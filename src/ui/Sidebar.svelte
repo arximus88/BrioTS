@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import { focusable, focusContent, onAction } from "../lib/nav/nav";
   import { router, type Tab } from "../lib/router.svelte";
+  import { library } from "../lib/store/library.svelte";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons/icons";
 
@@ -15,6 +16,26 @@
     { tab: "library", icon: "bookmark", label: "Моє" },
     { tab: "settings", icon: "settings", label: "Налаштування" },
   ];
+
+  /**
+   * Кольори розділів для нейтральної теми (як у Tizen 2026): світліший тон згори-зліва, глибший — унизу справа.
+   * Підібрані так, щоб читатися і на темному склі, і на білій пігулці фокуса.
+   */
+  const GRADIENTS: Record<Tab, readonly [string, string]> = {
+    search: ["#5cc6ff", "#2f7bf6"],
+    home: ["#ffac4a", "#ff6a2b"],
+    films: ["#ff7d6e", "#ee3552"],
+    series: ["#b18cff", "#6f55f2"],
+    cartoons: ["#ffd23f", "#ff9f0a"],
+    anime: ["#ff86d3", "#d945bf"],
+    library: ["#63dd8d", "#17ad6b"],
+    settings: ["#aeb9cb", "#68768f"],
+  };
+
+  // Різнокольорові іконки — лише в нейтральній темі; решта тем фарбує меню акцентом.
+  const colorful = $derived(library.settings.accent === "neutral");
+  // Пункт із фокусом: у нейтральній темі його іконка теж заповнена й кольорова (на білій пігулці).
+  let focused = $state<Tab | null>(null);
 
   // Пункти меню лише підсвічуються при переміщенні. OK відкриває розділ, а фокус лишається
   // в меню (видно, що відкрилось, і можна йти далі); «вниз» — відкриває й заходить у вміст.
@@ -48,7 +69,10 @@
       <path d="M248 244 L248 296 L290 270 Z" fill="var(--bg)" stroke="var(--bg)" stroke-width="8" stroke-linejoin="round" />
     </svg>
   </div>
-  <ul>
+  <ul
+    onfocusin={(e) => (focused = ((e.target as HTMLElement).closest<HTMLElement>("[data-tab]")?.dataset.tab as Tab) ?? null)}
+    onfocusout={() => (focused = null)}
+  >
     {#each ITEMS as it (it.tab)}
       <li>
         <button
@@ -60,7 +84,12 @@
           use:focusable
           onclick={() => open(it.tab, false)}
         >
-          <Icon name={it.icon} size={34} solid={router.tab === it.tab} />
+          <Icon
+            name={it.icon}
+            size={34}
+            solid={router.tab === it.tab || (colorful && focused === it.tab)}
+            gradient={colorful ? GRADIENTS[it.tab] : undefined}
+          />
         </button>
         <span class="label" aria-hidden="true">{it.label}</span>
       </li>
@@ -127,7 +156,12 @@
       color var(--dur-fast) linear,
       transform var(--dur) var(--ease);
   }
-  /* Активний розділ — заповнена акцентна іконка, без плашок і позначок. */
+  /* Іконка перемальовується, щойно пункт дістає фокус (нейтральна тема). Якби вказівник цілив у неї саму,
+     вузол під ним зник би між mousedown і mouseup — і клік мишею загубився б. */
+  .item :global(.icon) {
+    pointer-events: none;
+  }
+  /* Активний розділ — заповнена акцентна іконка, без плашок і позначок (у нейтральній темі — кольорова, з градієнтом). */
   .item.active {
     color: var(--accent);
   }
