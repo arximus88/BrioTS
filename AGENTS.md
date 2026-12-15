@@ -1,6 +1,6 @@
 # Brio Television Set (BrioTS) — правила для агентів
 
-- **Платформа:** лише Samsung Tizen (ціль — Tizen 8, ≈ Chromium 108). Android TV і webOS прибрані назавжди.
+- **Платформа:** лише Samsung Tizen (ціль — Q80D 2024 на Tizen 9; `required_version` 8.0, тож CSS тримаємо під ≈ Chromium 108). Android TV і webOS прибрані назавжди.
 - **Інструменти:** лише bun (`bun install`, `bun run`, `bun test`, `bunx`). Жодних npm/pnpm/yarn і їхніх локфайлів.
 - **UI:** Svelte 5 (runes). Жодного Tailwind чи CSS-фреймворків: токени в `src/ui/tokens.css`, стилі — у компонентах.
   Нові іконки — лише інлайн SVG у `src/ui/icons/icons.ts`, тільки ті, що використовуються.
