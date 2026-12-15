@@ -37,7 +37,16 @@
 </script>
 
 <nav class="sidebar" data-nav-zone="sidebar">
-  <div class="brand">R<b>·</b></div>
+  <div class="brand" aria-label="Brio Television Set">
+    <svg viewBox="0 0 512 512" width="60" height="60" aria-hidden="true">
+      <path d="M186 362 L162 412 M326 362 L350 412" stroke="var(--accent)" stroke-width="30" stroke-linecap="round" />
+      <rect x="92" y="112" width="328" height="248" rx="60" fill="none" stroke="var(--accent)" stroke-width="34" />
+      <rect x="184" y="156" width="36" height="176" rx="18" fill="currentColor" />
+      <circle cx="262" cy="270" r="62" fill="currentColor" />
+      <path d="M184 270 H262 V332 H202 A18 18 0 0 1 184 314 Z" fill="currentColor" />
+      <path d="M248 244 L248 296 L290 270 Z" fill="var(--bg)" stroke="var(--bg)" stroke-width="8" stroke-linejoin="round" />
+    </svg>
+  </div>
   <ul>
     {#each ITEMS as it (it.tab)}
       <li>
@@ -77,13 +86,15 @@
     background: linear-gradient(90deg, var(--bg) 75%, rgba(11, 13, 18, 0));
   }
   .brand {
+    display: flex;
+    align-items: center;
     height: 64px;
-    padding-left: 22px;
-    font-size: var(--t-xl);
-    font-weight: var(--w-bold);
+    /* Центр знака на одній осі з іконками пунктів меню. */
+    padding-left: 10px;
+    color: var(--text);
   }
-  .brand b {
-    color: var(--accent);
+  .brand svg {
+    flex: none;
   }
   ul {
     list-style: none;

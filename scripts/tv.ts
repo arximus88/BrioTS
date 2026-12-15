@@ -2,7 +2,7 @@
 /**
  * Збірка й доставка на телевізор Samsung через віддалену машину з Tizen SDK.
  *
- *   bun run tv:package  — vite build → копія на SDK-хост → `tizen package` (підпис профілем) → RDX-TV.wgt тут
+ *   bun run tv:package  — vite build → копія на SDK-хост → `tizen package` (підпис профілем) → BrioTS.wgt тут
  *   bun run tv:deploy   — те саме + `sdb connect` + `tizen install` + запуск на ТВ
  *
  * Налаштування — у .env.local (див. .env.example). Сертифікати не покидають SDK-хост.
@@ -33,7 +33,7 @@ const remoteDir = env("RDX_REMOTE_DIR");
 const tizen = `${tizenDir}\\tools\\ide\\bin\\tizen.bat`;
 const sdb = `${tizenDir}\\tools\\sdb.exe`;
 const APP_ID = "rdxTV00001.RDXTV";
-const WGT = "RDX-TV.wgt";
+const WGT = "BrioTS.wgt";
 
 /** Команда на SDK-хості; попередження OpenSSH про post-quantum відфільтровуються. */
 async function remote(cmd: string): Promise<string> {

@@ -96,7 +96,7 @@
 
     <section class="about">
       <h2>Про застосунок</h2>
-      <p>RDX-TV {__APP_VERSION__} · GPL-3.0 · на основі thecapibara/RDX-TV і UDX (нині KFDX)</p>
+      <p>Brio Television Set {__APP_VERSION__} · GPL-3.0 · на основі thecapibara/RDX-TV і UDX (нині KFDX)</p>
       <p>Джерела: {SOURCES.map((s) => s.name).join(", ")}</p>
     </section>
   </div>

@@ -1,5 +1,5 @@
 /*
- * RDX-TV design tokens.
+ * Brio Television Set — дизайн-токени.
  * Полотно — 1920×1080 CSS px (так Tizen подає веб-застосунок), тож розміри в px.
  * Рушій ТВ ≈ Chromium 108: без color-mix(), oklch(), CSS nesting, @container style.
  */

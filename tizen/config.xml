@@ -5,7 +5,7 @@
     <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
     <feature name="http://tizen.org/feature/web.service"/>
     <icon src="icon.png"/>
-    <name>RDX-TV</name>
+    <name>BrioTS</name>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
     <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
     <tizen:privilege name="http://developer.samsung.com/privilege/avplay"/>
@@ -14,8 +14,8 @@
     <!-- Локальний HTTP-проксі (tizen/service): заголовки, яких не дає виставити браузер ТВ -->
     <tizen:service id="rdxTV00001.Proxy">
         <tizen:content src="service/index.js"/>
-        <tizen:name>RDXProxy</tizen:name>
-        <tizen:description>RDX-TV local HTTP proxy</tizen:description>
+        <tizen:name>BrioProxy</tizen:name>
+        <tizen:description>Brio Television Set local HTTP proxy</tizen:description>
     </tizen:service>
     <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
     <access origin="*" subdomains="true"/>

@@ -1,4 +1,4 @@
-# RDX-TV — правила для агентів
+# Brio Television Set (BrioTS) — правила для агентів
 
 - **Платформа:** лише Samsung Tizen (ціль — Tizen 8, ≈ Chromium 108). Android TV і webOS прибрані назавжди.
 - **Інструменти:** лише bun (`bun install`, `bun run`, `bun test`, `bunx`). Жодних npm/pnpm/yarn і їхніх локфайлів.

@@ -1,5 +1,5 @@
 /*
- * RDX-TV — локальний HTTP-проксі на телевізорі (Tizen Web Service, Node.js).
+ * Brio Television Set — локальний HTTP-проксі на телевізорі (Tizen Web Service, Node.js).
  *
  * Навіщо: браузер ТВ не дає виставити Referer/User-Agent/Cookie, а частина джерел
  * (плеєр zetvideo для UAFix, плейлисти AniTube) без них відповідає 404/403.
