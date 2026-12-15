@@ -86,6 +86,7 @@
         <span class="kicker">{pick.label}</span>
         <h1>{hero.title}</h1>
         <p class="meta">{cardSubtitle(hero)}</p>
+        {#if pick.overview}<p class="overview">{pick.overview}</p>{/if}
         <div class="actions">
           <Button variant="primary" icon="info" onclick={() => openCard(hero)}>Докладніше</Button>
           <Button icon={library.inWatchLater(hero.url) ? "check" : "bookmark"} onclick={() => library.toggleWatchLater(hero)}>
@@ -137,7 +138,7 @@
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    height: 440px;
+    min-height: 440px;
     margin: 0 var(--safe-x) var(--s-5);
     padding: var(--s-7);
     border-radius: var(--r-l);
@@ -188,6 +189,15 @@
   }
   .meta {
     color: var(--text-dim);
+  }
+  .overview {
+    max-width: 900px;
+    color: var(--text-dim);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .actions {
     display: flex;

@@ -73,3 +73,28 @@ describe("банер головної", () => {
     expect(yearOf({ title: "X", miscInfo: "" })).toBeNaN();
   });
 });
+
+describe("опис банера з TMDB", () => {
+  test("опис приходить тим самим запитом, що й кадр", async () => {
+    const { resolveTmdbMatch, setTmdbApiKey } = await import("../src/lib/sources/tmdb");
+    const { setHttpTransport } = await import("../src/lib/net/http");
+    setTmdbApiKey("test-key");
+    let calls = 0;
+    setHttpTransport(async (url) => {
+      calls++;
+      const body = {
+        results: [
+          { id: 153312, name: "Король Талси", first_air_date: "2022-11-13", backdrop_path: "/k.jpg", vote_count: 900, popularity: 80, overview: " Мафіозі з Нью-Йорка після в'язниці засилають до Оклахоми. " },
+        ],
+      };
+      return { status: 200, ok: true, url, text: JSON.stringify(body) };
+    });
+    const m = await resolveTmdbMatch("Король Талси", undefined, "2022", "tv");
+    setTmdbApiKey(null);
+    const { restoreDirect } = await import("./sources/mock-net");
+    restoreDirect();
+    expect(calls).toBe(1);
+    expect(m?.backdropUrl).toContain("/k.jpg");
+    expect(m?.overview).toBe("Мафіозі з Нью-Йорка після в'язниці засилають до Оклахоми.");
+  });
+});
