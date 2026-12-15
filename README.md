@@ -126,13 +126,16 @@ tests/                  bun test + фікстури сторінок
 
 ## Походження
 
-Це форк [thecapibara/RDX-TV](https://github.com/thecapibara/RDX-TV) зі збереженою спільною історією git.
+Усі першоджерела тепер живуть у монорепо [thecapibara/KFDX](https://github.com/thecapibara/KFDX).
 
-Код у гілці `rewrite/svelte` написано заново під Tizen і Svelte 5. Станом на грудень 2026 року із 7 381 значущого рядка коду (довших за 25 символів, без фікстур) з оригінальним RDX-TV збігаються 89, тобто 1,2 %. Це службові рядки: маніфест Tizen, dev-проксі Vite, назви типів.
+Цей репозиторій — форк RDX-TV, але код написано заново під Tizen і Svelte 5. З оригінальним RDX-TV збігаються 89 із 7 381 значущого рядка (1,2 %, станом на грудень 2026). Це службові рядки: маніфест Tizen, dev-проксі, назви типів.
 
-Парсери Eneyida, UASerials, UAFLIX і AniTube перенесено з [thecapibara/UDX](https://github.com/thecapibara/UDX), а парсери UAKino й UASerial написано в цьому репозиторії. Пошук з одруківками й TMDB перенесено з [thecapibara/KFDX](https://github.com/thecapibara/KFDX).
+Що взято з KFDX:
+- парсери Eneyida, UASerials, UAFLIX і AniTube (застосунок UDX);
+- пошук з одруківками;
+- TMDB.
 
-RDX-TV і UDX заархівовано, їхній розвиток триває в монорепо KFDX. Корисні зміни звідти переносяться сюди точково.
+Парсери UAKino й UASerial написано тут. Нове з KFDX переносимо точково.
 
 ## Ліцензія
 
