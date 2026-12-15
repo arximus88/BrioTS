@@ -8,6 +8,7 @@
     autofocus = false,
     removable = false,
     onclick,
+    onfocus,
     children,
   }: {
     selected?: boolean;
@@ -15,6 +16,8 @@
     /** Активний фільтр: хрестик праворуч, OK прибирає. */
     removable?: boolean;
     onclick?: () => void;
+    /** Фокус на чипі (напр. серія: оновити список її озвучок). */
+    onfocus?: () => void;
     children: Snippet;
   } = $props();
 </script>
@@ -26,6 +29,7 @@
   aria-pressed={removable ? undefined : selected}
   use:focusable={{ autofocus }}
   {onclick}
+  {onfocus}
 >
   {@render children()}
   {#if removable}<Icon name="x" size={22} stroke={2.5} />{/if}

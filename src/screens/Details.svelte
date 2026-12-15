@@ -22,6 +22,8 @@
   let keys = $state<Set<string>>(new Set());
   let translatorId = $state("");
   let season = $state(1);
+  /** Серія, на якій зараз фокус чи яку обрано: під неї показуємо озвучки. */
+  let epSel = $state(1);
   /** Широкий кадр (eneyida `…_w.jpg`) — фон сторінки, а не постер. */
   let backdropReady = $state(false);
 
@@ -41,44 +43,65 @@
         res.translators.find((t) => t.isActive)?.id ??
         res.translators[0]?.id ??
         "";
-      season = p?.season ?? num(res.seasons[0]?.id);
       keys = availableKeys(card.url);
       d = res;
-      selectTranslator(translatorId);
+      season = p?.season ?? seasonNums[0] ?? 1;
+      epSel = p && p.season === season ? p.episode : (episodes[0]?.n ?? 1);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
   }
   void load();
 
-  const isSeries = $derived(Boolean(d && (d.seasons.length || d.episodes.length > 1)));
+  const isSeriesRaw = $derived(Boolean(d && (d.seasons.length || d.episodes.length > 1)));
+  const isSeries = $derived(isSeriesRaw || new Set([...keys].map((k) => k.slice(k.indexOf("|") + 1))).size > 1);
   const progress = $derived(library.progressFor(card.url));
   const bookmarked = $derived(library.isBookmarked(card.url));
 
-  /** Серії обраного сезону, які має обрана озвучка (якщо про неї щось відомо). */
+  /** Розібрані ключі потоків `<tid>|<s>|<e>` усіх джерел. */
+  const parsedKeys = $derived([...keys].map((k) => k.split("|")).map(([t, s, e]) => ({ t, s: num(s), e: num(e) })));
+  /** Озвучки, про серії яких кеш щось знає (решта «ліниві» — вважаємо, що мають усе). */
+  const knownVoices = $derived(new Set(parsedKeys.map((k) => k.t)));
+
+  /** Сезони з усіх джерел і всіх озвучок. */
+  const seasonNums = $derived.by(() => {
+    if (!d) return [];
+    const set = new Set([...d.seasons.map((x) => num(x.id)), ...d.episodes.map((e) => num(e.seasonId))]);
+    if (isSeriesRaw) for (const k of parsedKeys) set.add(k.s);
+    return [...set].sort((a, b) => a - b);
+  });
+  const seasonTitle = (n: number) => d?.seasons.find((x) => num(x.id) === n)?.title || `${n} сезон`;
+
+  /** Усі серії сезону — з будь-якої озвучки будь-якого джерела. */
   const episodes = $derived.by(() => {
     if (!d) return [];
-    const inSeason = d.episodes.filter((e) => num(e.seasonId) === season);
-    // Якщо про озвучку нічого не відомо (потоки «ліниві»), показуємо весь сезон.
-    if (!translatorKnown) return inSeason;
-    return inSeason.filter((e) => keys.has(`${translatorId}|${season}|${num(e.episodeId)}`));
+    const titles = new Map<number, string>();
+    for (const e of d.episodes) if (num(e.seasonId) === season) titles.set(num(e.episodeId), e.title);
+    for (const k of parsedKeys) if (k.s === season && !titles.has(k.e)) titles.set(k.e, "");
+    return [...titles].map(([n, title]) => ({ n, title: title || `Серія ${n}` })).sort((a, b) => a.n - b.n);
   });
 
-  /** Чи знає кеш потоків щось про обрану озвучку (інакше потоки «ліниві» й невідомі). */
-  const translatorKnown = $derived([...keys].some((k) => k.startsWith(`${translatorId}|`)));
+  const hasEpisode = (tid: string, s: number, e: number) => !knownVoices.has(tid) || keys.has(`${tid}|${s}|${e}`);
+  /** Озвучки, у яких є обрана серія. */
+  const voices = $derived(d ? d.translators.filter((t) => !isSeries || hasEpisode(t.id, season, epSel)) : []);
+  /** Якою озвучкою гратиме серія: обраною, якщо вона її має, інакше першою, що має. */
+  function voiceFor(s: number, e: number): string {
+    if (!d) return translatorId;
+    if (!isSeries || hasEpisode(translatorId, s, e)) return translatorId;
+    return d.translators.find((t) => hasEpisode(t.id, s, e))?.id ?? translatorId;
+  }
+  const effectiveVoice = $derived(voiceFor(season, epSel));
 
-  /** Сезони, які має обрана озвучка (або всі, якщо про неї нічого не відомо). */
-  const seasonsForTranslator = $derived.by(() => {
-    if (!d) return [];
-    if (!translatorKnown) return d.seasons;
-    return d.seasons.filter((s) => [...keys].some((k) => k.startsWith(`${translatorId}|${num(s.id)}|`)));
-  });
+  function selectSeason(n: number) {
+    season = n;
+    epSel = progress && progress.season === n ? progress.episode : (episodes[0]?.n ?? 1);
+  }
 
-  function selectTranslator(id: string) {
+  /** OK на озвучці: запам'ятати її й увімкнути обрану серію (для фільму — фільм). */
+  function pickVoice(id: string) {
     translatorId = id;
-    // Сезон лишаємо, якщо він є в новій озвучці; інакше — перший доступний.
-    const list = seasonsForTranslator;
-    if (list.length && !list.some((s) => num(s.id) === season)) season = num(list[0].id);
+    const resumeHere = progress && progress.season === season && progress.episode === epSel && progress.translatorId === id;
+    play(isSeries ? epSel : undefined, resumeHere ? progress!.positionSec : 0);
   }
 
   function onBackdrop(e: Event) {
@@ -119,6 +142,9 @@
 
   function play(ep?: number, startSec = 0) {
     if (!d) return;
+    const e = isSeries ? (ep ?? episodes[0]?.n ?? 1) : 1;
+    const s = isSeries ? season : 1;
+    const tid = voiceFor(s, e);
     router.open({
       kind: "player",
       req: {
@@ -129,9 +155,9 @@
         source: card.source,
         entityType: card.entityType,
         isSeries,
-        translatorId,
-        season: isSeries ? season : 1,
-        episode: isSeries ? (ep ?? num(episodes[0]?.episodeId)) : 1,
+        translatorId: tid,
+        season: s,
+        episode: e,
         startSec,
         meta: { translators: d.translators, seasons: d.seasons, episodes: d.episodes },
       },
@@ -226,24 +252,13 @@
         </div>
       </header>
 
-      {#if d.translators.length > 1}
-        <section class="block">
-          <h2><Icon name="languages" size={28} /> Озвучка</h2>
-          <div class="chips" data-nav-group>
-            {#each d.translators as t (t.id)}
-              <Chip selected={t.id === translatorId} onclick={() => selectTranslator(t.id)}>{t.name}</Chip>
-            {/each}
-          </div>
-        </section>
-      {/if}
-
       {#if isSeries}
-        {#if d.seasons.length > 1 && seasonsForTranslator.length}
+        {#if seasonNums.length > 1}
           <section class="block">
             <h2>Сезон</h2>
             <div class="chips" data-nav-group>
-              {#each seasonsForTranslator as s (s.id)}
-                <Chip selected={num(s.id) === season} onclick={() => (season = num(s.id))}>{s.title}</Chip>
+              {#each seasonNums as n (n)}
+                <Chip selected={n === season} onclick={() => selectSeason(n)}>{seasonTitle(n)}</Chip>
               {/each}
             </div>
           </section>
@@ -251,12 +266,29 @@
         <section class="block episodes">
           <h2><Icon name="listVideo" size={28} /> Серії</h2>
           <div class="chips" data-nav-group>
-            {#each episodes as e (e.seasonId + ":" + e.episodeId)}
-              {@const n = num(e.episodeId)}
-              {@const watched = progress && progress.season === season && progress.episode === n}
-              <Chip selected={Boolean(watched)} onclick={() => play(n, watched ? progress!.positionSec : 0)}>{e.title || `Серія ${n}`}</Chip>
-            {:else}
-              <p class="hint">У цієї озвучки немає серій цього сезону — оберіть іншу озвучку чи сезон.</p>
+            {#each episodes as e (e.n)}
+              {@const current = progress && progress.season === season && progress.episode === e.n}
+              <Chip
+                selected={e.n === epSel}
+                onfocus={() => (epSel = e.n)}
+                onclick={() => play(e.n, current && voiceFor(season, e.n) === progress!.translatorId ? progress!.positionSec : 0)}
+              >
+                {e.title}{#if current}<span class="dot" aria-label="ви тут"></span>{/if}
+              </Chip>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if voices.length > 1 || (isSeries && voices.length && d.translators.length > 1)}
+        <section class="block">
+          <h2>
+            <Icon name="languages" size={28} /> Озвучка
+            {#if isSeries}<span class="sub">для серії {epSel} · {voices.length} з {d.translators.length}</span>{/if}
+          </h2>
+          <div class="chips" data-nav-group>
+            {#each voices as t (t.id)}
+              <Chip selected={t.id === effectiveVoice} onclick={() => pickVoice(t.id)}>{t.name}</Chip>
             {/each}
           </div>
         </section>
@@ -411,9 +443,6 @@
   .warn {
     color: var(--danger);
   }
-  .hint {
-    color: var(--text-faint);
-  }
   .block {
     display: flex;
     flex-direction: column;
@@ -431,6 +460,17 @@
     flex-wrap: wrap;
     gap: var(--s-3);
     padding: var(--s-2) 0;
+  }
+  .sub {
+    color: var(--text-faint);
+    font-size: var(--t-s);
+    font-weight: var(--w-medium);
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: currentColor;
   }
   .tail {
     height: var(--s-9);
