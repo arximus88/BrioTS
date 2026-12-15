@@ -120,7 +120,6 @@
     height: 64px;
     border-radius: 50%;
     color: var(--text-faint);
-    position: relative;
     /* Тло під іконкою (скло пігулки) — ним малюються «вирізи» заповненої іконки. */
     --icon-knock: #2a2f3c;
     transition:
@@ -128,20 +127,9 @@
       color var(--dur-fast) linear,
       transform var(--dur) var(--ease);
   }
-  /* Активний розділ — заповнена акцентна іконка й крапка під нею, без плашки. */
+  /* Активний розділ — заповнена акцентна іконка, без плашок і позначок. */
   .item.active {
     color: var(--accent);
-  }
-  .item.active::after {
-    content: "";
-    position: absolute;
-    bottom: 5px;
-    left: 50%;
-    width: 6px;
-    height: 6px;
-    margin-left: -3px;
-    border-radius: 50%;
-    background: currentColor;
   }
   .item:focus {
     background: var(--accent);
