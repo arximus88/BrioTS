@@ -77,8 +77,8 @@
   --focus-scale: 1.06;
   /* Підняття у фокусі: м'яка тінь під елементом, як в Apple TV. */
   --shadow-lift: 0 16px 36px rgba(0, 0, 0, 0.5);
-  /* Рамка фокуса на картках — біла, як у Tizen 2026: видно на будь-якому постері. */
-  --card-ring: 0 0 0 4px #fff;
+  /* Рамка фокуса на картках — колір фокуса, як і в решти елементів (у темі «Нейтральна» — біла). */
+  --card-ring: 0 0 0 4px var(--accent);
 
   /* Рух */
   --dur-fast: 120ms;
@@ -116,6 +116,14 @@
   --accent-strong: #b9a0ff;
   --accent-soft: rgba(157, 123, 255, 0.16);
   --on-accent: #12082e;
+}
+
+/* Нейтральна: фокус білий, як у системному інтерфейсі Tizen, без кольорового акценту. */
+[data-accent="neutral"] {
+  --accent: #f3efe8;
+  --accent-strong: #ffffff;
+  --accent-soft: rgba(255, 255, 255, 0.12);
+  --on-accent: #0b0d12;
 }
 
 [data-accent="lime"] {

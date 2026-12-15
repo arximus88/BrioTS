@@ -59,9 +59,9 @@
           use:focusable
           onclick={() => open(it.tab)}
         >
-          <Icon name={it.icon} size={32} />
-          <span class="label">{it.label}</span>
+          <Icon name={it.icon} size={32} solid={router.tab === it.tab} />
         </button>
+        <span class="label" aria-hidden="true">{it.label}</span>
       </li>
     {/each}
   </ul>
@@ -100,22 +100,27 @@
     margin: 0 auto;
     padding: var(--s-2);
     display: flex;
-    gap: var(--s-1);
+    gap: var(--s-2);
     border-radius: var(--r-pill);
     background: var(--glass-solid);
     background-image: var(--glass-bg);
     box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line), 0 12px 32px rgba(0, 0, 0, 0.35);
     pointer-events: auto;
   }
+  li {
+    position: relative;
+  }
+  /* Пункт — круг сталого розміру: ні ширина, ні шрифт не стрибають при переміщенні. */
   .item {
     display: flex;
     align-items: center;
-    gap: var(--s-3);
+    justify-content: center;
+    width: 64px;
     height: 64px;
-    padding: 0 16px;
-    border-radius: var(--r-pill);
+    border-radius: 50%;
     color: var(--text-faint);
-    white-space: nowrap;
+    /* Тло під іконкою — ним малюються «вирізи» заповненої іконки. */
+    --icon-knock: #262c3b;
     transition:
       background-color var(--dur-fast) linear,
       color var(--dur-fast) linear,
@@ -123,22 +128,33 @@
   }
   .item.active {
     color: var(--accent);
-    background: rgba(255, 255, 255, 0.08);
-  }
-  /* Назва розділу — лише у фокусі: пігулка розсувається, як в Apple TV. */
-  .label {
-    display: none;
-    font-size: var(--t-m);
-    font-weight: var(--w-medium);
+    background: #262c3b;
   }
   .item:focus {
-    padding-right: var(--s-5);
     background: var(--accent);
     color: var(--on-accent);
+    --icon-knock: var(--accent);
     box-shadow: var(--shadow-lift);
-    transform: scale(1.04);
+    transform: scale(1.08);
   }
-  .item:focus .label {
-    display: inline;
+  /* Назва — під пігулкою, лише в пункту з фокусом; на розміри пунктів не впливає. */
+  .label {
+    position: absolute;
+    top: calc(100% + 18px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: var(--s-1) var(--s-3);
+    border-radius: var(--r-pill);
+    background: rgba(8, 11, 19, 0.75);
+    color: var(--text);
+    font-size: var(--t-s);
+    font-weight: var(--w-medium);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur) var(--ease);
+  }
+  li:focus-within .label {
+    opacity: 1;
   }
 </style>

@@ -54,11 +54,16 @@
     width: 72px;
     height: 40px;
     border-radius: var(--r-pill);
-    background: var(--surface-3);
-    transition: background-color var(--dur) var(--ease);
+    /* Вимкнений — порожня «доріжка» з чіткою рамкою, видно і на фокусі. */
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.38);
+    transition:
+      background-color var(--dur) var(--ease),
+      box-shadow var(--dur) var(--ease);
   }
   .switch.on {
     background: var(--accent);
+    box-shadow: none;
   }
   .knob {
     position: absolute;
@@ -67,10 +72,13 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: var(--text);
-    transition: transform var(--dur) var(--ease);
+    background: var(--text-faint);
+    transition:
+      transform var(--dur) var(--ease),
+      background-color var(--dur) var(--ease);
   }
   .on .knob {
     transform: translateX(32px);
+    background: #fff;
   }
 </style>

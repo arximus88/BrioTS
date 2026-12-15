@@ -27,7 +27,7 @@
     align-items: flex-start;
     gap: var(--s-5);
     /* Запас під збільшення й рамку фокусу */
-    padding: var(--s-5) var(--safe-x) var(--s-4);
+    padding: var(--s-6) var(--safe-x) var(--s-5);
     overflow-x: auto;
     overflow-y: hidden;
     scroll-behavior: smooth;

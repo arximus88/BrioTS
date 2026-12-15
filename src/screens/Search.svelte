@@ -182,7 +182,8 @@
     display: flex;
     align-items: center;
     gap: var(--s-4);
-    height: 72px;
+    /* Висота як у кнопки «Знайти». */
+    height: 64px;
     padding: 0 var(--s-5);
     border-radius: var(--r-pill);
     background: var(--glass-solid);

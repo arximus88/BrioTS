@@ -42,3 +42,19 @@ export const ICONS = {
 } as const;
 
 export type IconName = keyof typeof ICONS;
+
+
+/**
+ * Заповнені варіанти для активного розділу меню (як у таб-барах Apple TV / Tizen).
+ * Деталі всередині («вирізи») малюються кольором `--icon-knock` — це тло під іконкою.
+ */
+export const ICONS_SOLID: Partial<Record<IconName, string>> = {
+  search: "<circle cx=\"11\" cy=\"11\" r=\"8\"/> <circle cx=\"11\" cy=\"11\" r=\"4.2\" style=\"fill:var(--icon-knock);stroke:var(--icon-knock)\"/> <path d=\"m21 21-4.34-4.34\"/>",
+  house: "<path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/> <rect x=\"9.5\" y=\"13\" width=\"5\" height=\"8.5\" rx=\"1\" style=\"fill:var(--icon-knock);stroke:var(--icon-knock)\"/>",
+  film: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4\" style=\"fill:none;stroke:var(--icon-knock)\" stroke-width=\"1.6\"/>",
+  tv: "<path d=\"m17 2-5 5-5-5\" style=\"fill:none\"/> <rect width=\"20\" height=\"15\" x=\"2\" y=\"7\" rx=\"2\"/>",
+  smile: "<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"M15 10V9M9 10V9M16.472 15a6 6 0 0 1-8.943 0\" style=\"fill:none;stroke:var(--icon-knock)\"/>",
+  sparkles: "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/> <path d=\"M20 2v4M22 4h-4\"/> <circle cx=\"4\" cy=\"20\" r=\"2\"/>",
+  bookmark: "<path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/>",
+  settings: "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/> <circle cx=\"12\" cy=\"12\" r=\"3\" style=\"fill:var(--icon-knock);stroke:var(--icon-knock)\"/>",
+};
