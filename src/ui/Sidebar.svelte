@@ -77,7 +77,7 @@
     onfocusout={() => (focused = null)}
   >
     {#each GROUPS as group, gi (gi)}
-      <ul>
+      <ul class:round={group.length === 1}>
         {#each group as it (it.tab)}
           <li>
             <button
@@ -151,6 +151,10 @@
   }
   li {
     position: relative;
+  }
+  /* Окрема бульбашка (пошук, налаштування) — рівне коло, щоб відрізнялася від пігулки розділів. */
+  .round .item {
+    width: 60px;
   }
   /* Пункт — пігулка сталого розміру (як у Tizen 2026): ні ширина, ні шрифт не стрибають. */
   .item {
