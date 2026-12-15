@@ -40,7 +40,7 @@ export interface Settings {
 }
 
 const DEFAULT_SETTINGS: Settings = {
-  accent: "ember",
+  accent: "lime",
   uiSounds: true,
   autoplayNext: true,
   seekStepSec: 10,

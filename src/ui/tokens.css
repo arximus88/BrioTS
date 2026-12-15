@@ -56,10 +56,10 @@
   --ok: #4fd18b;
 
   /* Акцент (перевизначається data-accent на <html>) */
-  --accent: #ff7a45;
-  --accent-strong: #ff9a6e;
-  --accent-soft: rgba(255, 122, 69, 0.16);
-  --on-accent: #1b0b04;
+  --accent: #b5e550;
+  --accent-strong: #cbf07c;
+  --accent-soft: rgba(181, 229, 80, 0.16);
+  --on-accent: #182303;
 
   /* Фокус */
   --focus-width: 4px;
@@ -82,7 +82,7 @@
   --wide-h: 236px;
 }
 
-/* Явно, щоб зразок «Жар» у налаштуваннях не успадковував акцент <html>. */
+/* Кожен акцент явно, щоб зразки в налаштуваннях не успадковували акцент <html>. Типовий — лайм, як у логотипі. */
 [data-accent="ember"] {
   --accent: #ff7a45;
   --accent-strong: #ff9a6e;

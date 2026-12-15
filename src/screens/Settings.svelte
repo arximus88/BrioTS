@@ -8,10 +8,10 @@
   import Toggle from "../ui/Toggle.svelte";
 
   const ACCENTS: Array<{ id: Accent; label: string }> = [
+    { id: "lime", label: "Лайм" },
     { id: "ember", label: "Жар" },
     { id: "lagoon", label: "Лагуна" },
     { id: "violet", label: "Фіалка" },
-    { id: "lime", label: "Лайм" },
   ];
   const STEPS = [10, 15, 30];
 
