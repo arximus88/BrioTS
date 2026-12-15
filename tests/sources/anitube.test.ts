@@ -129,6 +129,19 @@ describe("anitube — живі сторінки (фікстури)", () => {
     expect(anitubeCardsToSearchItems(found)[0]).toMatchObject({ year: "2026", entityType: "Аніме" });
   });
 
+  test("нова сторінка пошуку (.as-news, грудень 2026)", () => {
+    const found = parseAnitubeCards(fx("search-2026-12.html"));
+    expect(found.map((c) => c.title).sort()).toEqual([
+      "Заклинання Фрірен",
+      "Фрірен, що проводжає в останню путь (1 сезон)",
+      "Фрірен, що проводжає в останню путь (2 сезон)",
+    ]);
+    const s1 = found.find((c) => c.url.includes("4465-"))!;
+    expect(s1.title).toBe("Фрірен, що проводжає в останню путь (1 сезон)");
+    expect(s1.poster).toMatch(/^https:\/\/anitube\.in\.ua\/uploads\//);
+    expect(s1.miscInfo).toBe("2023");
+  });
+
   test("сторінка тайтлу", () => {
     const d = parseAnitubeDetailHtml(fx("detail.html"), DETAIL_URL);
     expect(d.title).toBe("Чорна конюшина (2 сезон)");
