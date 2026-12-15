@@ -106,7 +106,8 @@
     transform: translateX(-50%);
     padding: var(--s-4) var(--s-6);
     border-radius: var(--r-pill);
-    background: var(--surface-3);
-    box-shadow: var(--shadow-pop);
+    background: rgba(30, 36, 52, 0.92);
+    background-image: var(--glass-bg);
+    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line), var(--shadow-pop);
   }
 </style>

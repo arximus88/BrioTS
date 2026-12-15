@@ -12,6 +12,7 @@
     { id: "ember", label: "Жар" },
     { id: "lagoon", label: "Лагуна" },
     { id: "violet", label: "Фіалка" },
+    { id: "neutral", label: "Нейтральна" },
   ];
   const STEPS = [10, 15, 30];
 
@@ -140,6 +141,8 @@
     border-radius: 50%;
     background: var(--accent);
     vertical-align: -3px;
+    /* Кільце кольору тексту: зразок видно навіть на чипі, залитому цим самим акцентом. */
+    box-shadow: 0 0 0 2px currentColor;
   }
   .about p,
   .err {

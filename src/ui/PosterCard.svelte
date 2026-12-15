@@ -63,15 +63,17 @@
     border-radius: var(--r-m);
     overflow: hidden;
     background: var(--surface-2);
-    /* Росте вгору, щоб не наїжджати на назву під постером */
-    transform-origin: center bottom;
+    box-shadow: inset 0 0 0 1px var(--glass-line);
+    /* Росте здебільшого вгору (униз — менше, ніж проміжок до назви),
+       тож у фокусі вміщається в звичайні відступи ряду, не торкаючись сусідніх рядів. */
+    transform-origin: center 85%;
     transition:
       transform var(--dur) var(--ease),
       box-shadow var(--dur) var(--ease);
   }
   .card:focus .frame {
     transform: scale(var(--focus-scale));
-    box-shadow: var(--focus-ring), var(--shadow-pop);
+    box-shadow: var(--card-ring), var(--shadow-lift);
   }
   img {
     width: 100%;
@@ -133,6 +135,17 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     color: var(--text-dim);
+  }
+  .title,
+  .sub {
+    transition:
+      transform var(--dur) var(--ease),
+      color var(--dur) var(--ease);
+  }
+  /* Під збільшеним постером підпис з'їжджає вниз, щоб не липнути до рамки. */
+  .card:focus .title,
+  .card:focus .sub {
+    transform: translateY(10px);
   }
   .card:focus .title {
     color: var(--text);

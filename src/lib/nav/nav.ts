@@ -8,6 +8,7 @@
  * - Обробники дій (`onAction`) — стек; верхній бачить подію першим і може її поглинути.
  * - Вліво/вправо — лише в межах ряду; вгору/вниз — найближчий ряд, без діагоналей.
  * - Зони (`data-nav-zone="sidebar" | "content"`): стрілки не виходять за межі зони.
+ *   Меню — верхня панель: «вниз» з неї у вміст, «вгору» з верхнього ряду вмісту — у меню.
  *   У бокове меню — лише «вліво» з лівого краю вмісту, назад — «вправо».
  *   Вгору/вниз на краю екрана лише докручують його до початку чи кінця.
  */
@@ -216,13 +217,16 @@ export function move(dir: Dir): boolean {
   // Зони діють лише на базовому шарі (без модалок).
   const zone = scope === document ? zoneOf(cur) : null;
   const inSidebar = Boolean(zone?.matches(SIDEBAR));
-  if (inSidebar && dir === "right") return focusContent();
+  if (inSidebar && dir === "down") return focusContent();
   if (zone) list = list.filter((el) => zone.contains(el));
 
   let best = pick(dir, cur.getBoundingClientRect(), list, cur);
 
-  // «Вліво» з лівого краю вмісту — у меню.
-  if (zone && !inSidebar && dir === "left" && !best) return focusSidebar();
+  // «Вгору» з верхнього ряду вмісту — у меню (екран спершу докручується до початку).
+  if (zone && !inSidebar && dir === "up" && !best) {
+    toEdge(cur, dir);
+    return focusSidebar();
+  }
   if (!best) {
     // Верхній/нижній ряд: докручуємо екран до кінця, щоб не лишався обрізаним.
     if (dir === "up" || dir === "down") toEdge(cur, dir);
@@ -294,7 +298,12 @@ export function focusable(node: HTMLElement, opts: { autofocus?: boolean } = {})
   if (node.tabIndex < 0 && !("disabled" in node)) node.tabIndex = -1;
   if (opts.autofocus) {
     node.setAttribute("data-nav-autofocus", "");
-    queueMicrotask(() => focusEl(node));
+    queueMicrotask(() => {
+      // Розділ відкрили з меню через OK — фокус лишається в меню, поки не натиснуть «вниз».
+      const a = document.activeElement;
+      if (a?.closest(SIDEBAR) && !enterPending && node.closest(CONTENT)) return;
+      focusEl(node);
+    });
   } else if (!node.closest(SIDEBAR)) {
     // Фокус ніде (екран щойно відкрився чи дані довантажились) — перший елемент
     // вмісту бере його сам. Так фокус не губиться й не падає в меню.

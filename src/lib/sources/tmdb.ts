@@ -167,3 +167,22 @@ export async function getTmdbBackdrop(
 ): Promise<string | null> {
   return (await resolveTmdbMatch(title, origTitle, year, mediaType))?.backdropUrl ?? null;
 }
+
+const wideCache = new Map<string, Promise<string | null>>();
+
+/**
+ * Широкий кадр для картки 16:9 (780 px — легше, ніж фон банера). Кешується на сесію;
+ * без ключа TMDB — одразу `null`, і картка показує середню смугу постера.
+ */
+export function cardBackdrop(title: string, year?: string, mediaType?: MediaType): Promise<string | null> {
+  if (!tmdbEnabled()) return Promise.resolve(null);
+  const key = `${title}|${year ?? ""}|${mediaType ?? ""}`;
+  let p = wideCache.get(key);
+  if (!p) {
+    p = resolveTmdbMatch(title, undefined, year, mediaType)
+      .then((m) => m?.backdropUrl?.replace("/w1280/", "/w780/") ?? null)
+      .catch(() => null);
+    wideCache.set(key, p);
+  }
+  return p;
+}

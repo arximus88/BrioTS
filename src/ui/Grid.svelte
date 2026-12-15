@@ -12,6 +12,6 @@
     grid-template-columns: repeat(6, var(--card-w));
     justify-content: space-between;
     row-gap: var(--s-7);
-    padding: var(--s-5) var(--safe-x) var(--s-9);
+    padding: var(--s-6) var(--safe-x) var(--s-9);
   }
 </style>

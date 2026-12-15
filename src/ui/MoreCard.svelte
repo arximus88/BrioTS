@@ -3,10 +3,10 @@
   import Icon from "./Icon.svelte";
 
   /** Остання плитка полиці: «Усі …» — відкриває повний каталог з тими самими фільтрами. */
-  let { label, onclick }: { label: string; onclick?: () => void } = $props();
+  let { label, wide = false, onclick }: { label: string; /** У ряду карток 16:9. */ wide?: boolean; onclick?: () => void } = $props();
 </script>
 
-<button class="more" use:focusable {onclick}>
+<button class="more" class:wide use:focusable {onclick}>
   <span class="frame">
     <Icon name="arrowRight" size={48} />
     <span class="label">{label}</span>
@@ -28,11 +28,12 @@
     height: var(--card-h);
     padding: var(--s-5);
     border-radius: var(--r-m);
-    background: var(--surface-1);
-    box-shadow: inset 0 0 0 2px var(--line-strong);
+    background: var(--glass-solid);
+    background-image: var(--glass-bg);
+    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line);
     color: var(--text-dim);
     text-align: center;
-    transform-origin: center bottom;
+    transform-origin: center 85%;
     transition:
       transform var(--dur) var(--ease),
       background-color var(--dur-fast) linear;
@@ -47,5 +48,11 @@
     color: var(--on-accent);
     box-shadow: var(--shadow-pop);
     transform: scale(var(--focus-scale));
+  }
+  .wide {
+    width: var(--wide-h);
+  }
+  .wide .frame {
+    height: var(--wide-h);
   }
 </style>

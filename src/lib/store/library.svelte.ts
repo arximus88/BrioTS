@@ -29,7 +29,7 @@ export interface Bookmark {
   addedAt: number;
 }
 
-export type Accent = "ember" | "lagoon" | "violet" | "lime";
+export type Accent = "ember" | "lagoon" | "violet" | "lime" | "neutral";
 
 export interface Settings {
   accent: Accent;
