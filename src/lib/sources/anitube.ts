@@ -23,8 +23,11 @@ import type {
 
 export const ANITUBE_BASE = "https://anitube.in.ua";
 
-const STORY_SEL = "article.story";
-const STORY_LINK_SEL = "h2 a";
+/** Картки: `article.story` (каталог) і `.as-news` (нова сторінка пошуку з грудня 2026). */
+const STORY_SEL = "article.story, .as-news";
+const STORY_LINK_SEL = "h2 a, .title2 a";
+/** У картках пошуку рік — текстом після «Рік виходу аніме:», а не посиланням. */
+const YEAR_TEXT_RE = /Рік виходу[^:]*:\s*((?:19|20)\d{2})/;
 const STORY_IMG_SEL = ".story_post img, img";
 const YEAR_LINK_SEL = 'a[href*="/xfsearch/year/"]';
 const RATING_SEL = ".lexington-box";
@@ -96,7 +99,7 @@ export function parseAnitubeCards(html: string | Document, baseUrl: string = ANI
     }
 
     const yearText = textOf(el.querySelector(YEAR_LINK_SEL)).trim();
-    const miscInfo = YEAR_RE.test(yearText) ? yearText : "";
+    const miscInfo = YEAR_RE.test(yearText) ? yearText : (YEAR_TEXT_RE.exec(textOf(el))?.[1] ?? "");
 
     const card: MediaCard = {
       id,
