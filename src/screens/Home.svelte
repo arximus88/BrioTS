@@ -1,5 +1,6 @@
 <script lang="ts">
   import { categoryFeed, homeFeed, type CatalogQuery, type MediaCard } from "../lib/sources";
+  import { contextFrom, loadHero, type HeroPick } from "../lib/hero";
   import { cardSubtitle, openCard } from "../lib/open";
   import { router } from "../lib/router.svelte";
   import { library } from "../lib/store/library.svelte";
@@ -29,7 +30,14 @@
   }
   void load();
 
-  const hero = $derived(feed[0]);
+  // Банер ранжується окремо (src/lib/hero.ts): історію беремо на момент відкриття екрана.
+  let pick = $state<HeroPick | null>(null);
+  let heroLoading = $state(true);
+  loadHero(contextFrom(library.progress))
+    .then((p) => (pick = p))
+    .catch(() => (pick = null))
+    .finally(() => (heroLoading = false));
+  const hero = $derived(pick?.card);
   const watching = $derived(library.continueWatching.slice(0, 20));
   const later = $derived(library.watchLater.slice(0, 20));
 
@@ -68,10 +76,14 @@
     </Rail>
   {/if}
 
-  {#if hero}
-    <section class="hero">
+  {#if hero && pick}
+    <section class="hero" class:with-backdrop={Boolean(pick.backdrop)}>
+      {#if pick.backdrop}
+        <img referrerpolicy="no-referrer" class="hero-backdrop" src={pick.backdrop} alt="" />
+        <div class="hero-scrim"></div>
+      {/if}
       <div class="hero-text">
-        <span class="kicker">Новинка</span>
+        <span class="kicker">{pick.label}</span>
         <h1>{hero.title}</h1>
         <p class="meta">{cardSubtitle(hero)}</p>
         <div class="actions">
@@ -83,12 +95,13 @@
       </div>
       {#if hero.poster}<img referrerpolicy="no-referrer" class="hero-poster" src={hero.poster} alt="" />{/if}
     </section>
-  {:else if loading}
+  {:else if heroLoading}
     <!-- Місце під банер, поки він вантажиться: екран не стрибає, коли банер з'являється. -->
     <section class="hero skeleton" aria-hidden="true"></section>
   {/if}
 
-  {#if later.length}
+  <!-- Решта — після банера: інакше перший ряд забирає фокус, поки банер ще ранжується. -->
+  {#if later.length && !heroLoading}
     <Rail title="Дивитися пізніше">
       {#each later as b (b.url)}
         <PosterCard title={b.title} poster={b.poster} onclick={() => openCard(b)} />
@@ -97,7 +110,7 @@
     </Rail>
   {/if}
 
-  {#if loading}
+  {#if loading || heroLoading}
     <div class="center"><Spinner /></div>
   {:else if error}
     <Message title="Каталог не завантажився" text={error}>
@@ -105,7 +118,7 @@
     </Message>
   {:else}
     <Rail title="Новинки">
-      {#each feed.slice(1, 25) as c (c.url)}
+      {#each feed.filter((c) => c.url !== hero?.url).slice(0, 24) as c (c.url)}
         <PosterCard title={c.title} poster={c.poster} subtitle={cardSubtitle(c)} rating={c.rating} onclick={() => openCard(c)} />
       {/each}
       <MoreCard label="Усі новинки фільмів" onclick={() => router.openCategory("films", { sort: "new" })} />
@@ -130,6 +143,21 @@
     border-radius: var(--r-l);
     background: linear-gradient(110deg, var(--surface-2) 30%, var(--accent-soft));
     overflow: hidden;
+  }
+  .hero-backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 25%;
+  }
+  .hero-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, rgba(11, 13, 18, 0.92) 0%, rgba(11, 13, 18, 0.6) 45%, rgba(11, 13, 18, 0.1) 80%),
+      linear-gradient(0deg, rgba(11, 13, 18, 0.7) 0%, rgba(11, 13, 18, 0) 50%);
   }
   .hero.skeleton {
     background: var(--surface-2);
