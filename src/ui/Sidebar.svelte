@@ -60,7 +60,7 @@
           use:focusable
           onclick={() => open(it.tab, false)}
         >
-          <Icon name={it.icon} size={32} solid={router.tab === it.tab} />
+          <Icon name={it.icon} size={34} solid={router.tab === it.tab} />
         </button>
         <span class="label" aria-hidden="true">{it.label}</span>
       </li>
@@ -101,7 +101,7 @@
     margin: 0 auto;
     padding: var(--s-2);
     display: flex;
-    gap: var(--s-2);
+    gap: var(--s-1);
     border-radius: var(--r-pill);
     background: var(--glass-solid);
     background-image: var(--glass-bg);
@@ -111,14 +111,14 @@
   li {
     position: relative;
   }
-  /* Пункт — круг сталого розміру: ні ширина, ні шрифт не стрибають при переміщенні. */
+  /* Пункт — пігулка сталого розміру (як у Tizen 2026): ні ширина, ні шрифт не стрибають. */
   .item {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
+    width: 84px;
+    height: 60px;
+    border-radius: var(--r-pill);
     color: var(--text-faint);
     /* Тло під іконкою (скло пігулки) — ним малюються «вирізи» заповненої іконки. */
     --icon-knock: #2a2f3c;
@@ -136,7 +136,7 @@
     color: var(--on-accent);
     --icon-knock: var(--accent);
     box-shadow: var(--shadow-lift);
-    transform: scale(1.08);
+    transform: scale(1.05);
   }
   /* Назва — під пігулкою, лише в пункту з фокусом; на розміри пунктів не впливає. */
   .label {
