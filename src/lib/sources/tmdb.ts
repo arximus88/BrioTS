@@ -20,6 +20,8 @@ export interface TmdbMatch {
   id: number;
   mediaType: MediaType;
   backdropUrl: string | null;
+  /** Короткий опис українською з того самого запиту; "" — перекладу немає. */
+  overview: string;
 }
 
 interface TmdbItem {
@@ -35,6 +37,8 @@ interface TmdbItem {
   popularity?: number;
   release_date?: string;
   first_air_date?: string;
+  /** Опис мовою запиту (uk-UA); порожній, якщо українського перекладу немає. */
+  overview?: string;
 }
 
 /** `undefined` — брати з env; рядок чи `null` — підміна (тести). */
@@ -139,14 +143,19 @@ export async function resolveTmdbMatch(
           const diff = Math.abs(iy - expectedYear);
           score += diff === 0 ? 100_000 : diff === 1 ? 40_000 : -50_000;
         }
-        if (!best || score > best.score) best = { score, id: item.id, mediaType: t, backdropUrl: `${IMG}${item.backdrop_path}` };
+        if (!best || score > best.score) {
+          best = { score, id: item.id, mediaType: t, backdropUrl: `${IMG}${item.backdrop_path}`, overview: (item.overview ?? "").trim() };
+        }
       }
       if (best && best.score >= (Number.isNaN(expectedYear) ? 100 : 100_000)) {
-        return { id: best.id, mediaType: best.mediaType, backdropUrl: best.backdropUrl };
+        const { score: _s, ...match } = best;
+        return match;
       }
     }
   }
-  return best ? { id: best.id, mediaType: best.mediaType, backdropUrl: best.backdropUrl } : null;
+  if (!best) return null;
+  const { score: _s, ...match } = best;
+  return match;
 }
 
 /** Широкий фон (1280 px) для тайтлу або `null`. */

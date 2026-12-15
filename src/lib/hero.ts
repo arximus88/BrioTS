@@ -14,7 +14,7 @@
 import { categoryFeed, homeFeed } from "./sources";
 import { deduplicateCards } from "./sources/dedup";
 import { ratingValue } from "./sources/genres";
-import { getTmdbBackdrop } from "./sources/tmdb";
+import { resolveTmdbMatch } from "./sources/tmdb";
 import type { MediaCard } from "./sources/types";
 
 export type HeroLabel = "Для вас" | "Популярне" | "Новинка";
@@ -25,6 +25,8 @@ export interface HeroPick {
   label: HeroLabel;
   /** Широкий кадр з TMDB (лише з ключем), інакше null. */
   backdrop: string | null;
+  /** Опис у 1–2 речення з TMDB (лише з ключем і якщо є український переклад), інакше "". */
+  overview: string;
 }
 
 export interface HeroContext {
@@ -125,11 +127,11 @@ export async function loadHero(ctx: HeroContext): Promise<HeroPick | null> {
   if (!chosen) return null;
   const { card } = chosen;
   const year = yearOf(card);
-  const backdrop = await getTmdbBackdrop(
+  const match = await resolveTmdbMatch(
     card.title,
     undefined,
     Number.isNaN(year) ? undefined : String(year),
     ({ films: "movie", series: "tv" } as const)[kindOf(card.entityType) as "films" | "series"],
   ).catch(() => null);
-  return { card, label: labelOf(chosen), backdrop };
+  return { card, label: labelOf(chosen), backdrop: match?.backdropUrl ?? null, overview: match?.overview ?? "" };
 }
