@@ -158,7 +158,9 @@
     inset: 0;
     background:
       linear-gradient(90deg, rgba(11, 13, 18, 0.92) 0%, rgba(11, 13, 18, 0.6) 45%, rgba(11, 13, 18, 0.1) 80%),
-      linear-gradient(0deg, rgba(11, 13, 18, 0.7) 0%, rgba(11, 13, 18, 0) 50%);
+      linear-gradient(0deg, rgba(11, 13, 18, 0.7) 0%, rgba(11, 13, 18, 0) 50%),
+      /* Під обкладинкою: легке затемнення справа, щоб постер не зливався з фоном того ж кольору. */
+      linear-gradient(270deg, rgba(11, 13, 18, 0.7) 0%, rgba(11, 13, 18, 0.45) 16%, rgba(11, 13, 18, 0) 34%);
   }
   .hero.skeleton {
     background: var(--surface-2);
@@ -213,7 +215,9 @@
     margin-top: -190px;
     object-fit: cover;
     border-radius: var(--r-m);
-    box-shadow: var(--shadow-pop);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.14),
+      var(--shadow-pop);
     transform: rotate(3deg);
   }
   .center {
