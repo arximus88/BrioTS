@@ -25,7 +25,7 @@
   height={size}
   viewBox="0 0 24 24"
   fill={fill || solidSvg ? "currentColor" : "none"}
-  stroke="currentColor"
+  stroke={solidSvg ? "none" : "currentColor"}
   stroke-width={stroke}
   stroke-linecap="round"
   stroke-linejoin="round"

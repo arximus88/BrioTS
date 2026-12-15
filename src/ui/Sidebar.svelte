@@ -10,8 +10,8 @@
     { tab: "home", icon: "house", label: "Головна" },
     { tab: "films", icon: "film", label: "Фільми" },
     { tab: "series", icon: "tv", label: "Серіали" },
-    { tab: "cartoons", icon: "smile", label: "Мультфільми" },
-    { tab: "anime", icon: "sparkles", label: "Аніме" },
+    { tab: "cartoons", icon: "bear", label: "Мультфільми" },
+    { tab: "anime", icon: "torii", label: "Аніме" },
     { tab: "library", icon: "bookmark", label: "Моє" },
     { tab: "settings", icon: "settings", label: "Налаштування" },
   ];
