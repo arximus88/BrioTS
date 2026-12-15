@@ -16,6 +16,8 @@
     { tab: "library", icon: "bookmark", label: "Моє" },
     { tab: "settings", icon: "settings", label: "Налаштування" },
   ];
+  // Пошук і налаштування — окремі бульбашки обабіч основної пігулки з розділами (як у Tizen 2026).
+  const GROUPS = [ITEMS.slice(0, 1), ITEMS.slice(1, -1), ITEMS.slice(-1)];
 
   /**
    * Кольори розділів для нейтральної теми (як у Tizen 2026): світліший тон згори-зліва, глибший — унизу справа.
@@ -69,32 +71,37 @@
       <path d="M248 244 L248 296 L290 270 Z" fill="var(--bg)" stroke="var(--bg)" stroke-width="8" stroke-linejoin="round" />
     </svg>
   </div>
-  <ul
+  <div
+    class="bar"
     onfocusin={(e) => (focused = ((e.target as HTMLElement).closest<HTMLElement>("[data-tab]")?.dataset.tab as Tab) ?? null)}
     onfocusout={() => (focused = null)}
   >
-    {#each ITEMS as it (it.tab)}
-      <li>
-        <button
-          class="item"
-          class:active={router.tab === it.tab}
-          aria-current={router.tab === it.tab ? "page" : undefined}
-          data-tab={it.tab}
-          aria-label={it.label}
-          use:focusable
-          onclick={() => open(it.tab, false)}
-        >
-          <Icon
-            name={it.icon}
-            size={34}
-            solid={router.tab === it.tab || (colorful && focused === it.tab)}
-            gradient={colorful ? GRADIENTS[it.tab] : undefined}
-          />
-        </button>
-        <span class="label" aria-hidden="true">{it.label}</span>
-      </li>
+    {#each GROUPS as group, gi (gi)}
+      <ul>
+        {#each group as it (it.tab)}
+          <li>
+            <button
+              class="item"
+              class:active={router.tab === it.tab}
+              aria-current={router.tab === it.tab ? "page" : undefined}
+              data-tab={it.tab}
+              aria-label={it.label}
+              use:focusable
+              onclick={() => open(it.tab, false)}
+            >
+              <Icon
+                name={it.icon}
+                size={34}
+                solid={router.tab === it.tab || (colorful && focused === it.tab)}
+                gradient={colorful ? GRADIENTS[it.tab] : undefined}
+              />
+            </button>
+            <span class="label" aria-hidden="true">{it.label}</span>
+          </li>
+        {/each}
+      </ul>
     {/each}
-  </ul>
+  </div>
 </nav>
 
 <style>
@@ -125,9 +132,14 @@
   .brand svg {
     flex: none;
   }
+  .bar {
+    margin: 0 auto;
+    display: flex;
+    gap: var(--s-4);
+  }
   ul {
     list-style: none;
-    margin: 0 auto;
+    margin: 0;
     padding: var(--s-2);
     display: flex;
     gap: var(--s-1);
