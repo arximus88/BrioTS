@@ -72,6 +72,7 @@ bun test               # парсери на збережених сторінк
 RDX_LIVE=1 bun test    # плюс живі запити до сайтів
 bun run check          # svelte-check
 bun run build          # dist/ для телевізора
+bun run screenshots    # перезняти скріншоти для README (системний Chromium)
 ```
 
 Керування в браузері: стрілки — навігація, Enter — OK, Esc — «Назад», пробіл — пауза. Полотно — 1920×1080, як на телевізорі.

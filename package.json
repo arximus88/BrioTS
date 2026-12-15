@@ -12,13 +12,15 @@
     "test": "bun test",
     "tv:package": "bun scripts/tv.ts package",
     "tv:deploy": "bun scripts/tv.ts deploy",
-    "smoke": "bun scripts/smoke.ts"
+    "smoke": "bun scripts/smoke.ts",
+    "screenshots": "bun scripts/screenshots.ts"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/bun": "^1.4.5",
     "hls.js": "^1.7.4",
+    "playwright-core": "^1.66.0",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "typescript": "^6",
