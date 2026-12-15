@@ -40,7 +40,9 @@
 
 ## Телевізор
 
-Цільова модель — Samsung 2024 року на Tizen 9 (рушій ≈ Chromium 108+). Інших платформ немає й не буде: ні Android TV, ні webOS, ні звичайного браузера.
+Цільова модель — Samsung 2024 року на Tizen 9 (рушій ≈ Chromium 108+).
+
+Під час розробки застосунок працює і в звичайному браузері: `bun run dev` піднімає його на `localhost:1420`, а dev-проксі Vite обходить CORS сайтів. Зібраний `dist/` без проксі в браузері не працює: сайти не віддають дані чужому домену.
 
 ### Локальний проксі
 
@@ -119,12 +121,13 @@ tests/                  bun test + фікстури сторінок
 
 ## Походження
 
-Проєкт виріс із форку [thecapibara/RDX-TV](https://github.com/thecapibara/RDX-TV) і переписаний з нуля:
-- лише під Tizen;
-- на Svelte 5 з власною дизайн-системою;
-- з джерелами з [thecapibara/UDX](https://github.com/thecapibara/UDX).
+Це форк [thecapibara/RDX-TV](https://github.com/thecapibara/RDX-TV), спільна історія git збереглася.
 
-Обидва оригінали заархівовано. Їхній розвиток продовжується в монорепо [thecapibara/KFDX](https://github.com/thecapibara/KFDX), звідки корисне переноситься сюди точково.
+Код у гілці `rewrite/svelte` написано заново під Tizen і Svelte 5. Станом на грудень 2026 з 7 381 значущого рядка коду (довших за 25 символів, без фікстур) з оригінальним RDX-TV збігаються 89, тобто 1,2 %. Це службові рядки: маніфест Tizen, dev-проксі Vite, назви типів.
+
+Парсери Eneyida, UASerials, UAFLIX і AniTube не писались заново, а перенесені з [thecapibara/UDX](https://github.com/thecapibara/UDX). Пошук з опечатками й TMDB перенесено з [thecapibara/KFDX](https://github.com/thecapibara/KFDX).
+
+RDX-TV і UDX заархівовано, їхній розвиток продовжується в монорепо KFDX. Корисне звідти переноситься сюди точково.
 
 ## Ліцензія
 
