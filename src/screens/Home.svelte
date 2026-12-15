@@ -1,6 +1,6 @@
 <script lang="ts">
   import { categoryFeed, homeFeed, type CatalogQuery, type MediaCard } from "../lib/sources";
-  import { contextFrom, loadHero, type HeroPick } from "../lib/hero";
+  import { contextFrom, kindOf, loadHero, yearOf, type HeroPick } from "../lib/hero";
   import { cardSubtitle, openCard } from "../lib/open";
   import { router } from "../lib/router.svelte";
   import { library } from "../lib/store/library.svelte";
@@ -9,6 +9,7 @@
   import Message from "../ui/Message.svelte";
   import MoreCard from "../ui/MoreCard.svelte";
   import PosterCard from "../ui/PosterCard.svelte";
+  import WideCard from "../ui/WideCard.svelte";
   import Rail from "../ui/Rail.svelte";
   import Screen from "../ui/Screen.svelte";
   import Spinner from "../ui/Spinner.svelte";
@@ -65,9 +66,10 @@
   {#if watching.length}
     <Rail title="Продовжити перегляд">
       {#each watching as p (p.url)}
-        <PosterCard
+        <WideCard
           title={p.title}
           poster={p.poster}
+          kind={kindOf(p.entityType) === "series" ? "tv" : kindOf(p.entityType) === "films" ? "movie" : undefined}
           subtitle={p.season > 1 || p.episode > 1 ? `Сезон ${p.season}, серія ${p.episode}` : ""}
           progress={p.durationSec ? p.positionSec / p.durationSec : 0}
           onclick={() => openCard(p)}
@@ -120,9 +122,18 @@
   {:else}
     <Rail title="Новинки">
       {#each feed.filter((c) => c.url !== hero?.url).slice(0, 24) as c (c.url)}
-        <PosterCard title={c.title} poster={c.poster} subtitle={cardSubtitle(c)} rating={c.rating} onclick={() => openCard(c)} />
+        {@const y = yearOf(c)}
+        <WideCard
+          title={c.title}
+          poster={c.poster}
+          subtitle={cardSubtitle(c)}
+          rating={c.rating}
+          year={Number.isNaN(y) ? undefined : String(y)}
+          kind={kindOf(c.entityType) === "series" ? "tv" : kindOf(c.entityType) === "films" ? "movie" : undefined}
+          onclick={() => openCard(c)}
+        />
       {/each}
-      <MoreCard label="Усі новинки фільмів" onclick={() => router.openCategory("films", { sort: "new" })} />
+      <MoreCard wide label="Усі новинки фільмів" onclick={() => router.openCategory("films", { sort: "new" })} />
     </Rail>
 
     {#each RAILS as r (r.title)}

@@ -24,6 +24,7 @@
   }
   .track {
     display: flex;
+    align-items: flex-start;
     gap: var(--s-5);
     /* Запас під збільшення й рамку фокусу */
     padding: var(--s-5) var(--safe-x) var(--s-4);

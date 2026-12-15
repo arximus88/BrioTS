@@ -16,7 +16,7 @@
     { tab: "settings", icon: "settings", label: "Налаштування" },
   ];
 
-  // Пункти меню лише підсвічуються при переміщенні; розділ відкривають OK або «вправо».
+  // Пункти меню лише підсвічуються при переміщенні; розділ відкривають OK або «вниз».
   async function open(tab: Tab) {
     if (router.tab !== tab) {
       router.go(tab);
@@ -29,7 +29,7 @@
     onAction((a) => {
       const el = document.activeElement as HTMLElement | null;
       const tab = el?.closest<HTMLElement>(".sidebar [data-tab]")?.dataset.tab as Tab | undefined;
-      if (!tab || a !== "right") return false;
+      if (!tab || a !== "down") return false;
       void open(tab);
       return true;
     }),
@@ -55,10 +55,11 @@
           class:active={router.tab === it.tab}
           aria-current={router.tab === it.tab ? "page" : undefined}
           data-tab={it.tab}
+          aria-label={it.label}
           use:focusable
           onclick={() => open(it.tab)}
         >
-          <Icon name={it.icon} size={34} />
+          <Icon name={it.icon} size={32} />
           <span class="label">{it.label}</span>
         </button>
       </li>
@@ -67,33 +68,28 @@
 </nav>
 
 <style>
+  /* Верхня панель у стилі Tizen 2026: знак ліворуч, скляна пігулка з розділами по центру. */
   .sidebar {
     position: absolute;
     z-index: 10;
     top: 0;
     left: 0;
-    bottom: 0;
-    width: 112px;
+    right: 0;
+    height: 168px;
     display: flex;
-    flex-direction: column;
-    padding: var(--safe-y) var(--s-4);
-    background: linear-gradient(90deg, rgba(8, 11, 19, 0.92) 55%, rgba(8, 11, 19, 0));
-    transition: width var(--dur) var(--ease);
-    overflow: hidden;
-  }
-  /* Розгорнута панель — скляна плита з бліком, як меню Tizen 2026. */
-  .sidebar:focus-within {
-    width: 360px;
-    background: rgba(16, 21, 33, 0.94);
-    background-image: var(--glass-bg);
-    box-shadow: inset -1px 0 0 var(--glass-line), 24px 0 60px rgba(0, 0, 0, 0.45);
+    align-items: flex-start;
+    padding: 40px var(--safe-x) 0;
+    /* Вміст прокручується під панель — тихе затемнення згори. */
+    background: linear-gradient(180deg, rgba(8, 11, 19, 0.92) 45%, rgba(8, 11, 19, 0));
+    pointer-events: none;
   }
   .brand {
+    position: absolute;
+    left: var(--safe-x);
+    top: 44px;
     display: flex;
     align-items: center;
     height: 64px;
-    /* Центр знака на одній осі з іконками пунктів меню. */
-    padding-left: 10px;
     color: var(--text);
   }
   .brand svg {
@@ -101,47 +97,48 @@
   }
   ul {
     list-style: none;
-    margin: var(--s-6) 0 0;
-    padding: 0;
+    margin: 0 auto;
+    padding: var(--s-2);
     display: flex;
-    flex-direction: column;
-    gap: var(--s-2);
+    gap: var(--s-1);
+    border-radius: var(--r-pill);
+    background: var(--glass-solid);
+    background-image: var(--glass-bg);
+    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line), 0 12px 32px rgba(0, 0, 0, 0.35);
+    pointer-events: auto;
   }
   .item {
     display: flex;
     align-items: center;
-    gap: var(--s-5);
-    width: 100%;
-    height: 72px;
-    padding: 0 23px;
-    border-radius: var(--r-m);
+    gap: var(--s-3);
+    height: 64px;
+    padding: 0 16px;
+    border-radius: var(--r-pill);
     color: var(--text-faint);
     white-space: nowrap;
     transition:
       background-color var(--dur-fast) linear,
-      color var(--dur-fast) linear;
+      color var(--dur-fast) linear,
+      transform var(--dur) var(--ease);
   }
   .item.active {
     color: var(--accent);
+    background: rgba(255, 255, 255, 0.08);
   }
-  /* Активний пункт у розгорнутій панелі — скляна плашка. */
-  .sidebar:focus-within .item.active:not(:focus) {
-    background: var(--glass-solid);
-    background-image: var(--glass-bg);
-    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line);
-  }
+  /* Назва розділу — лише у фокусі: пігулка розсувається, як в Apple TV. */
   .label {
+    display: none;
     font-size: var(--t-m);
     font-weight: var(--w-medium);
-    opacity: 0;
-    transition: opacity var(--dur) var(--ease);
-  }
-  .sidebar:focus-within .label {
-    opacity: 1;
   }
   .item:focus {
+    padding-right: var(--s-5);
     background: var(--accent);
     color: var(--on-accent);
     box-shadow: var(--shadow-lift);
+    transform: scale(1.04);
+  }
+  .item:focus .label {
+    display: inline;
   }
 </style>

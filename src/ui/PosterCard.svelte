@@ -72,7 +72,7 @@
   }
   .card:focus .frame {
     transform: scale(var(--focus-scale));
-    box-shadow: var(--focus-ring), var(--shadow-lift);
+    box-shadow: var(--card-ring), var(--shadow-lift);
   }
   img {
     width: 100%;

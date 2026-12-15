@@ -12,10 +12,12 @@
 <style>
   .screen {
     position: absolute;
-    inset: 0 0 0 112px;
+    inset: 0;
     overflow-x: hidden;
     overflow-y: auto;
-    padding-top: var(--safe-y);
+    /* Під верхньою панеллю меню. */
+    padding-top: 152px;
+    scroll-padding-top: 152px;
     scroll-behavior: smooth;
   }
   h1 {
