@@ -33,7 +33,7 @@
     box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line);
     color: var(--text-dim);
     text-align: center;
-    transform-origin: center bottom;
+    transform-origin: center 85%;
     transition:
       transform var(--dur) var(--ease),
       background-color var(--dur-fast) linear;

@@ -87,6 +87,8 @@
     overflow: hidden;
     background: var(--surface-2);
     box-shadow: inset 0 0 0 1px var(--glass-line);
+    /* Росте здебільшого вгору: знизу часто одразу банер. */
+    transform-origin: center 75%;
     transition:
       transform var(--dur) var(--ease),
       box-shadow var(--dur) var(--ease);

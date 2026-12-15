@@ -64,8 +64,9 @@
     overflow: hidden;
     background: var(--surface-2);
     box-shadow: inset 0 0 0 1px var(--glass-line);
-    /* Росте вгору, щоб не наїжджати на назву під постером */
-    transform-origin: center bottom;
+    /* Росте здебільшого вгору (униз — менше, ніж проміжок до назви),
+       тож у фокусі вміщається в звичайні відступи ряду, не торкаючись сусідніх рядів. */
+    transform-origin: center 85%;
     transition:
       transform var(--dur) var(--ease),
       box-shadow var(--dur) var(--ease);

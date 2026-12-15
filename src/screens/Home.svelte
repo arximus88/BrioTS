@@ -150,7 +150,7 @@
     align-items: flex-end;
     justify-content: space-between;
     min-height: 440px;
-    margin: var(--s-3) var(--safe-x) var(--s-5);
+    margin: 0 var(--safe-x) var(--s-5);
     padding: var(--s-7);
     border-radius: var(--r-l);
     background: linear-gradient(110deg, var(--surface-2) 30%, var(--accent-soft));
