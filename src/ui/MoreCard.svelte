@@ -28,8 +28,9 @@
     height: var(--card-h);
     padding: var(--s-5);
     border-radius: var(--r-m);
-    background: var(--surface-1);
-    box-shadow: inset 0 0 0 2px var(--line-strong);
+    background: var(--glass-solid);
+    background-image: var(--glass-bg);
+    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line);
     color: var(--text-dim);
     text-align: center;
     transform-origin: center bottom;

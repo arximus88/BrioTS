@@ -311,7 +311,7 @@
     position: absolute;
     inset: 0;
     z-index: 20;
-    background: var(--bg);
+    background: var(--aurora), var(--bg);
     overflow: hidden;
   }
   /* Широкий кадр як фон: без blur (дорого на ТВ) — лише затемнення градієнтами. */
@@ -335,8 +335,8 @@
     width: 1440px;
     height: 810px;
     background:
-      linear-gradient(90deg, var(--bg) 0%, rgba(11, 13, 18, 0.6) 35%, rgba(11, 13, 18, 0) 70%),
-      linear-gradient(0deg, var(--bg) 0%, rgba(11, 13, 18, 0) 45%);
+      linear-gradient(90deg, var(--bg) 0%, rgba(8, 11, 19, 0.6) 35%, rgba(8, 11, 19, 0) 70%),
+      linear-gradient(0deg, var(--bg) 0%, rgba(8, 11, 19, 0) 45%);
   }
   .loading {
     display: flex;
@@ -358,7 +358,7 @@
     display: flex;
     gap: var(--s-7);
     padding: var(--safe-y) var(--safe-x) var(--s-6);
-    background: linear-gradient(180deg, var(--accent-soft), rgba(11, 13, 18, 0) 70%);
+    background: linear-gradient(180deg, var(--accent-soft), rgba(8, 11, 19, 0) 70%);
   }
   .head.on-backdrop {
     background: none;
@@ -397,7 +397,9 @@
     gap: var(--s-1);
     padding: var(--s-1) var(--s-3);
     border-radius: var(--r-s);
-    background: var(--surface-2);
+    background: var(--glass-solid);
+    background-image: var(--glass-bg);
+    box-shadow: inset 0 0 0 1px var(--glass-line);
     font-size: var(--t-s);
     font-weight: var(--w-bold);
   }

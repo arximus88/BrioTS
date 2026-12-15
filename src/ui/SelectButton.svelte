@@ -29,10 +29,11 @@
     min-width: 240px;
     padding: 0 var(--s-5) 0 var(--s-6);
     border-radius: var(--r-m);
-    background: var(--surface-2);
+    background: var(--glass-solid);
+    background-image: var(--glass-bg);
     color: var(--text-dim);
     text-align: left;
-    box-shadow: inset 0 0 0 2px transparent;
+    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line);
     transition:
       transform var(--dur) var(--ease),
       background-color var(--dur-fast) linear;

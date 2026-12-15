@@ -143,6 +143,7 @@
     padding: var(--s-7);
     border-radius: var(--r-l);
     background: linear-gradient(110deg, var(--surface-2) 30%, var(--accent-soft));
+    box-shadow: inset 0 0 0 1px var(--glass-line);
     overflow: hidden;
   }
   .hero-backdrop {
@@ -157,10 +158,10 @@
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(90deg, rgba(11, 13, 18, 0.92) 0%, rgba(11, 13, 18, 0.6) 45%, rgba(11, 13, 18, 0.1) 80%),
-      linear-gradient(0deg, rgba(11, 13, 18, 0.7) 0%, rgba(11, 13, 18, 0) 50%),
+      linear-gradient(90deg, rgba(8, 11, 19, 0.92) 0%, rgba(8, 11, 19, 0.6) 45%, rgba(8, 11, 19, 0.1) 80%),
+      linear-gradient(0deg, rgba(8, 11, 19, 0.7) 0%, rgba(8, 11, 19, 0) 50%),
       /* Під обкладинкою: легке затемнення справа, щоб постер не зливався з фоном того ж кольору. */
-      linear-gradient(270deg, rgba(11, 13, 18, 0.7) 0%, rgba(11, 13, 18, 0.45) 16%, rgba(11, 13, 18, 0) 34%);
+      linear-gradient(270deg, rgba(8, 11, 19, 0.7) 0%, rgba(8, 11, 19, 0.45) 16%, rgba(8, 11, 19, 0) 34%);
   }
   .hero.skeleton {
     background: var(--surface-2);

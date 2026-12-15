@@ -21,9 +21,9 @@
   --safe-y: 54px;
 
   /* Радіуси */
-  --r-s: 8px;
-  --r-m: 14px;
-  --r-l: 22px;
+  --r-s: 10px;
+  --r-m: 18px;
+  --r-l: 28px;
   --r-pill: 999px;
 
   /* Типографіка (читається з 3 м) */
@@ -42,16 +42,26 @@
   --w-bold: 700;
 
   /* Кольори: нейтральні */
-  --bg: #0b0d12;
-  --surface-1: #12151d;
-  --surface-2: #1a1e29;
-  --surface-3: #252a38;
+  --bg: #080b13;
+  --surface-1: #10141f;
+  --surface-2: #171c29;
+  --surface-3: #222839;
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: rgba(255, 255, 255, 0.18);
   --text: #f3efe8;
   --text-dim: #a9abb6;
   --text-faint: #8b8fa0; /* ≈6:1 на --bg: другорядний текст має читатися з дивана */
   --scrim: rgba(6, 7, 10, 0.72);
+
+  /* Скло (Tizen 2026 / Apple TV): напівпрозора заливка з бліком згори, без blur — на ТВ він дорогий. */
+  --glass-solid: rgba(30, 36, 52, 0.62);
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 100%);
+  --glass-line: rgba(255, 255, 255, 0.14);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  /* Тихе «сяйво» тла, як на головній Tizen: статичні градієнти, без анімації. */
+  --aurora:
+    radial-gradient(1200px 700px at 78% -10%, rgba(38, 112, 160, 0.28), rgba(38, 112, 160, 0) 70%),
+    radial-gradient(900px 600px at 10% 110%, rgba(52, 70, 150, 0.22), rgba(52, 70, 150, 0) 70%);
   --danger: #ff5d6c;
   --ok: #4fd18b;
 
@@ -65,6 +75,8 @@
   --focus-width: 4px;
   --focus-ring: 0 0 0 var(--focus-width) var(--accent);
   --focus-scale: 1.06;
+  /* Підняття у фокусі: м'яка тінь під елементом, як в Apple TV. */
+  --shadow-lift: 0 16px 36px rgba(0, 0, 0, 0.5);
 
   /* Рух */
   --dur-fast: 120ms;

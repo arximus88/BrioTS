@@ -185,7 +185,9 @@
     height: 72px;
     padding: 0 var(--s-5);
     border-radius: var(--r-pill);
-    background: var(--surface-2);
+    background: var(--glass-solid);
+    background-image: var(--glass-bg);
+    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line);
     color: var(--text-faint);
   }
   .field:focus-within {

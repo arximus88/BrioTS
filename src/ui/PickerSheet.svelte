@@ -58,8 +58,9 @@
     max-height: 900px;
     padding: var(--s-7);
     border-radius: var(--r-l);
-    background: var(--surface-1);
-    box-shadow: var(--shadow-pop);
+    background: rgba(20, 25, 38, 0.94);
+    background-image: var(--glass-bg);
+    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line), var(--shadow-pop);
   }
   h2 {
     font-size: var(--t-xl);

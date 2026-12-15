@@ -77,13 +77,16 @@
     display: flex;
     flex-direction: column;
     padding: var(--safe-y) var(--s-4);
-    background: linear-gradient(90deg, var(--bg) 60%, rgba(11, 13, 18, 0));
+    background: linear-gradient(90deg, rgba(8, 11, 19, 0.92) 55%, rgba(8, 11, 19, 0));
     transition: width var(--dur) var(--ease);
     overflow: hidden;
   }
+  /* Розгорнута панель — скляна плита з бліком, як меню Tizen 2026. */
   .sidebar:focus-within {
     width: 360px;
-    background: linear-gradient(90deg, var(--bg) 75%, rgba(11, 13, 18, 0));
+    background: rgba(16, 21, 33, 0.94);
+    background-image: var(--glass-bg);
+    box-shadow: inset -1px 0 0 var(--glass-line), 24px 0 60px rgba(0, 0, 0, 0.45);
   }
   .brand {
     display: flex;
@@ -121,6 +124,12 @@
   .item.active {
     color: var(--accent);
   }
+  /* Активний пункт у розгорнутій панелі — скляна плашка. */
+  .sidebar:focus-within .item.active:not(:focus) {
+    background: var(--glass-solid);
+    background-image: var(--glass-bg);
+    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line);
+  }
   .label {
     font-size: var(--t-m);
     font-weight: var(--w-medium);
@@ -133,5 +142,6 @@
   .item:focus {
     background: var(--accent);
     color: var(--on-accent);
+    box-shadow: var(--shadow-lift);
   }
 </style>

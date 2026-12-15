@@ -655,6 +655,7 @@
     z-index: 30;
     background: #000;
     overflow: hidden;
+    /* Над відео скло щільніше, ніж на тлі застосунку. */
     --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.07) 100%);
     --glass-line: rgba(255, 255, 255, 0.18);
     --glass-solid: rgba(28, 30, 38, 0.72);

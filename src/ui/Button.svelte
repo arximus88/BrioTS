@@ -64,7 +64,9 @@
     color: var(--bg);
   }
   .secondary {
-    background: var(--surface-3);
+    background: var(--glass-solid);
+    background-image: var(--glass-bg);
+    box-shadow: var(--glass-hi), inset 0 0 0 1px var(--glass-line);
     color: var(--text);
   }
   .ghost {
@@ -73,6 +75,7 @@
   .btn:focus {
     background: var(--accent);
     color: var(--on-accent);
+    box-shadow: var(--shadow-lift);
     transform: scale(var(--focus-scale));
   }
   .btn:disabled {

@@ -63,6 +63,7 @@
     border-radius: var(--r-m);
     overflow: hidden;
     background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--glass-line);
     /* Росте вгору, щоб не наїжджати на назву під постером */
     transform-origin: center bottom;
     transition:
@@ -71,7 +72,7 @@
   }
   .card:focus .frame {
     transform: scale(var(--focus-scale));
-    box-shadow: var(--focus-ring), var(--shadow-pop);
+    box-shadow: var(--focus-ring), var(--shadow-lift);
   }
   img {
     width: 100%;
