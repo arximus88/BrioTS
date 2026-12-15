@@ -215,14 +215,26 @@ function fetchDetails(url: string): Promise<DetailsResult> {
 const SEO_PREFIXES = ["дивитись нові серії", "дивитися нові серії", "дивитись онлайн", "дивитися онлайн"];
 const isSeo = (s: string) => SEO_PREFIXES.some((p) => s.trim().toLowerCase().startsWith(p));
 
+/** Номер сезону чи серії з id джерела («2», «season-2»); без числа — 1. */
+function ordinal(id: string | undefined): number {
+  const n = parseInt(id?.match(/\d+/)?.[0] ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
 function merge(base: DetailsResult, alt: DetailsResult): void {
   const d = base.details;
   const a = alt.details;
   for (const tr of a.translators) {
     if (!d.translators.some((t) => t.id === tr.id)) d.translators.push({ ...tr, isActive: false });
   }
-  if (!d.seasons.length && a.seasons.length) d.seasons = a.seasons;
-  if (!d.episodes.length && a.episodes.length) d.episodes = a.episodes;
+  // Сезони й серії — об'єднання: різні джерела відстають по-різному (в одного 7 серій, в іншого вже 8).
+  for (const s of a.seasons) if (!d.seasons.some((x) => ordinal(x.id) === ordinal(s.id))) d.seasons.push(s);
+  for (const e of a.episodes) {
+    const same = (x: typeof e) => ordinal(x.seasonId) === ordinal(e.seasonId) && ordinal(x.episodeId) === ordinal(e.episodeId);
+    if (!d.episodes.some(same)) d.episodes.push(e);
+  }
+  d.seasons.sort((x, y) => ordinal(x.id) - ordinal(y.id));
+  d.episodes.sort((x, y) => ordinal(x.seasonId) - ordinal(y.seasonId) || ordinal(x.episodeId) - ordinal(y.episodeId));
   const weakPoster = !d.poster.trim() || d.poster.toLowerCase().includes("uafix.");
   if (weakPoster && a.poster.trim() && !a.poster.toLowerCase().includes("uafix.")) d.poster = a.poster;
   d.highResPoster ??= a.highResPoster;
