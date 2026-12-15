@@ -84,7 +84,7 @@ type Kind = "anime" | "series" | "film";
 export function cardKind(card: MediaCard): Kind {
   const et = card.entityType.toLowerCase();
   const url = card.url.toLowerCase();
-  if (et.includes("аніме") || url.includes("/anime/") || url.includes("anitube.")) return "anime";
+  if (et.includes("аніме") || url.includes("/anime/") || url.includes("anitube.") || url.includes("animeon.")) return "anime";
   if (
     card.seriesInfo != null ||
     et.includes("серіал") ||
@@ -110,6 +110,7 @@ function providerTag(url: string): string {
   if (low.includes("anitube.")) return "anitube";
   if (low.includes("uakino.")) return "uakino";
   if (low.includes("uaserial.top")) return "uaserialtop";
+  if (low.includes("animeon.")) return "animeon";
   return "other";
 }
 
@@ -295,7 +296,9 @@ export function disambiguateTranslatorNames(translators: Translator[]): void {
               ? "UAKino"
               : tr.id.startsWith("uast:")
                 ? "UASerial"
-                : null;
+                : tr.id.startsWith("aon:")
+                  ? "AnimeON"
+                  : null;
     if (tag && !tr.name.includes(tag)) tr.name = `${tr.name} • ${tag}`;
   }
 }

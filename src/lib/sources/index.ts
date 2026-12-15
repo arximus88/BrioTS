@@ -4,6 +4,7 @@
  *
  * Кеш потоків живе в пам'яті сесії: після закриття застосунку деталі просто підтягнуться знову.
  */
+import { animeon } from "./animeon";
 import { anitube } from "./anitube";
 import { deduplicateCards, disambiguateTranslatorNames, filterIrrelevantSearchResults, interleaveAndDedupSearchItemsMulti, interleaveMulti } from "./dedup";
 import { eneyida, fetchEneyidaCatalog } from "./eneyida";
@@ -19,7 +20,7 @@ import type { CatalogQuery, Category, DetailsResult, MediaCard, MediaDetails, Se
 
 export type { CatalogQuery, CatalogSort, Category, MediaCard, MediaDetails, SearchItem, StreamData } from "./types";
 
-export const SOURCES: Source[] = [eneyida, uaserials, uafix, anitube, uakino, uaserialtop];
+export const SOURCES: Source[] = [eneyida, uaserials, uafix, anitube, animeon, uakino, uaserialtop];
 
 const ALT_TIMEOUT_MS = 4_000;
 const MAX_ALTS = 3;
@@ -87,7 +88,7 @@ export function homeFeed(page = 1): Promise<MediaCard[]> {
  * Джерела каталогів. Кожне мусить розуміти `CatalogQuery` (жанр/рік/сортування) і повертати []
  * на запит, якого не вміє, — інакше нефільтровані картки змішаються з відфільтрованими.
  */
-const CATALOG_SOURCES: Source[] = [eneyida, uaserials, uafix, anitube, uakino, uaserialtop];
+const CATALOG_SOURCES: Source[] = [eneyida, uaserials, uafix, anitube, animeon, uakino, uaserialtop];
 
 /** Картки з оцінкою — першими, за спаданням; решта зберігає порядок джерел. */
 export function sortByRating(cards: MediaCard[]): MediaCard[] {
@@ -325,6 +326,7 @@ const PREFIX_TO_SOURCE: Array<[string, Source]> = [
   ["anitube:", anitube],
   ["uakino:", uakino],
   ["uast:", uaserialtop],
+  ["aon:", animeon],
 ];
 
 function sourceForTranslator(translatorId: string): Source | undefined {

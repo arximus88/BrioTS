@@ -40,6 +40,7 @@
 | [UASerials](https://uaserials.com) | серіали, фільми | потоки зашифровані, ключ розбирається на льоту |
 | [UAFLIX](https://uafix.net) | фільми, серіали | потрібен локальний проксі (Referer) |
 | [AniTube](https://anitube.in.ua) | аніме | для плейлистів потрібен локальний проксі |
+| [AnimeON](https://animeon.club) | аніме | відкритий JSON API; грає плеєр ashdi |
 | [UAKino](https://uakino.best) | фільми, серіали | Cloudflare, запити йдуть напряму з браузера ТВ |
 | [UASerial](https://uaserial.top) | серіали, фільми, мультфільми, аніме | кожен сезон — окрема сторінка; працює лише плеєр ashdi |
 
@@ -147,7 +148,7 @@ tests/                  bun test + фікстури сторінок
 - пошук з одруківками;
 - TMDB.
 
-Парсери UAKino й UASerial написано тут. Нове з KFDX переносимо точково.
+Парсери UAKino, UASerial і AnimeON написано тут. Нове з KFDX переносимо точково.
 
 ## Ліцензія
 
