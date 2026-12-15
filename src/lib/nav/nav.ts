@@ -298,7 +298,12 @@ export function focusable(node: HTMLElement, opts: { autofocus?: boolean } = {})
   if (node.tabIndex < 0 && !("disabled" in node)) node.tabIndex = -1;
   if (opts.autofocus) {
     node.setAttribute("data-nav-autofocus", "");
-    queueMicrotask(() => focusEl(node));
+    queueMicrotask(() => {
+      // Розділ відкрили з меню через OK — фокус лишається в меню, поки не натиснуть «вниз».
+      const a = document.activeElement;
+      if (a?.closest(SIDEBAR) && !enterPending && node.closest(CONTENT)) return;
+      focusEl(node);
+    });
   } else if (!node.closest(SIDEBAR)) {
     // Фокус ніде (екран щойно відкрився чи дані довантажились) — перший елемент
     // вмісту бере його сам. Так фокус не губиться й не падає в меню.

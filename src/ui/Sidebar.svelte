@@ -16,13 +16,14 @@
     { tab: "settings", icon: "settings", label: "Налаштування" },
   ];
 
-  // Пункти меню лише підсвічуються при переміщенні; розділ відкривають OK або «вниз».
-  async function open(tab: Tab) {
+  // Пункти меню лише підсвічуються при переміщенні. OK відкриває розділ, а фокус лишається
+  // в меню (видно, що відкрилось, і можна йти далі); «вниз» — відкриває й заходить у вміст.
+  async function open(tab: Tab, enter: boolean) {
     if (router.tab !== tab) {
       router.go(tab);
       await tick();
     }
-    focusContent();
+    if (enter) focusContent();
   }
 
   $effect(() =>
@@ -30,7 +31,7 @@
       const el = document.activeElement as HTMLElement | null;
       const tab = el?.closest<HTMLElement>(".sidebar [data-tab]")?.dataset.tab as Tab | undefined;
       if (!tab || a !== "down") return false;
-      void open(tab);
+      void open(tab, true);
       return true;
     }),
   );
@@ -57,7 +58,7 @@
           data-tab={it.tab}
           aria-label={it.label}
           use:focusable
-          onclick={() => open(it.tab)}
+          onclick={() => open(it.tab, false)}
         >
           <Icon name={it.icon} size={32} solid={router.tab === it.tab} />
         </button>
@@ -119,16 +120,28 @@
     height: 64px;
     border-radius: 50%;
     color: var(--text-faint);
-    /* Тло під іконкою — ним малюються «вирізи» заповненої іконки. */
-    --icon-knock: #262c3b;
+    position: relative;
+    /* Тло під іконкою (скло пігулки) — ним малюються «вирізи» заповненої іконки. */
+    --icon-knock: #2a2f3c;
     transition:
       background-color var(--dur-fast) linear,
       color var(--dur-fast) linear,
       transform var(--dur) var(--ease);
   }
+  /* Активний розділ — заповнена акцентна іконка й крапка під нею, без плашки. */
   .item.active {
     color: var(--accent);
-    background: #262c3b;
+  }
+  .item.active::after {
+    content: "";
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+    border-radius: 50%;
+    background: currentColor;
   }
   .item:focus {
     background: var(--accent);
