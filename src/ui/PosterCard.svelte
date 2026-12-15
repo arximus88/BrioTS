@@ -136,6 +136,17 @@
     overflow: hidden;
     color: var(--text-dim);
   }
+  .title,
+  .sub {
+    transition:
+      transform var(--dur) var(--ease),
+      color var(--dur) var(--ease);
+  }
+  /* Під збільшеним постером підпис з'їжджає вниз, щоб не липнути до рамки. */
+  .card:focus .title,
+  .card:focus .sub {
+    transform: translateY(10px);
+  }
   .card:focus .title {
     color: var(--text);
   }
