@@ -12,7 +12,7 @@
   }: { label: string; value: string; active?: boolean; autofocus?: boolean; onclick?: () => void } = $props();
 </script>
 
-<button class="select" class:active use:focusable={{ autofocus }} {onclick} aria-haspopup="dialog">
+<button class={["select", { active }]} {@attach focusable(() => ({ autofocus }))} {onclick} aria-haspopup="dialog">
   <span class="text">
     <small>{label}</small>
     <b>{value}</b>

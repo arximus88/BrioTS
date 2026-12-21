@@ -184,7 +184,7 @@
   }
 </script>
 
-<div class="details" use:navScope>
+<div class="details" {@attach navScope()}>
   {#if error}
     <Message title="Не вдалося відкрити" text={error}>
       <Button icon="rotateCw" autofocus onclick={load}>Спробувати ще</Button>
@@ -199,8 +199,7 @@
     {#if backdropSrc}
       <img
         referrerpolicy="no-referrer"
-        class="backdrop"
-        class:ready={backdropReady}
+        class={["backdrop", { ready: backdropReady }]}
         src={backdropSrc}
         alt=""
         onload={onBackdrop}
@@ -208,7 +207,7 @@
       <div class="backdrop-scrim"></div>
     {/if}
     <div class="scroll">
-      <header class="head" class:on-backdrop={backdropReady}>
+      <header class={["head", { "on-backdrop": backdropReady }]}>
         <img referrerpolicy="no-referrer" class="poster" src={posterSrc} alt="" />
         <div class="info">
           <h1>{d.title}</h1>
@@ -267,7 +266,7 @@
           <h2><Icon name="listVideo" size={28} /> Серії</h2>
           <div class="chips" data-nav-group>
             {#each episodes as e (e.n)}
-              {@const current = progress && progress.season === season && progress.episode === e.n}
+              {const current = $derived(progress && progress.season === season && progress.episode === e.n)}
               <Chip
                 selected={e.n === epSel}
                 onfocus={() => (epSel = e.n)}

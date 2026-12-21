@@ -123,7 +123,7 @@
         type="search"
         placeholder="Назва фільму, серіалу чи аніме"
         autocomplete="off"
-        use:focusable={{ autofocus: true }}
+        {@attach focusable(() => ({ autofocus: true }))}
         oninput={onInput}
         onkeydown={onKeydown}
         oncompositionstart={() => (composing = true)}

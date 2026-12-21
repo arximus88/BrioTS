@@ -40,7 +40,7 @@
 </script>
 
 {#if phase !== "empty"}
-  <div class="lazy" use:inView={{ onenter: start }}>
+  <div class="lazy" {@attach inView(() => ({ onenter: start }))}>
     <Rail {title}>
       {#if phase === "ready"}
         {#each cards as c (c.url)}

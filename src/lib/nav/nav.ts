@@ -12,6 +12,7 @@
  *   У бокове меню — лише «вліво» з лівого краю вмісту, назад — «вправо».
  *   Вгору/вниз на краю екрана лише докручують його до початку чи кінця.
  */
+import { fromAction } from "svelte/attachments";
 import { actionOf, isTextField, type Action } from "../platform/keys";
 
 type Handler = (a: Action, e: KeyboardEvent) => boolean | void;
@@ -293,7 +294,7 @@ export function installNav(): void {
 /* ---------- Svelte actions ---------- */
 
 /** Робить елемент фокусованим для пульта. `autofocus` — фокус при появі. */
-export function focusable(node: HTMLElement, opts: { autofocus?: boolean } = {}) {
+function focusableAction(node: HTMLElement, opts: { autofocus?: boolean } = {}) {
   node.setAttribute("data-nav", "");
   if (node.tabIndex < 0 && !("disabled" in node)) node.tabIndex = -1;
   if (opts.autofocus) {
@@ -324,7 +325,7 @@ export function focusable(node: HTMLElement, opts: { autofocus?: boolean } = {})
 }
 
 /** Шар навігації (модалка/оверлей). Після закриття фокус повертається туди, де був. */
-export function navScope(node: HTMLElement) {
+function navScopeAction(node: HTMLElement) {
   const prev = document.activeElement as HTMLElement | null;
   scopes.push(node);
   queueMicrotask(() => focusFirst(node));
@@ -339,3 +340,10 @@ export function navScope(node: HTMLElement) {
     },
   };
 }
+
+/**
+ * Attachments для розмітки: `{@attach focusable()}`, `{@attach focusable(() => ({ autofocus }))}`, `{@attach navScope()}`.
+ * Через `fromAction` параметри читаються один раз під час монтування, як у колишніх `use:`.
+ */
+export const focusable = (opts?: () => { autofocus?: boolean }) => fromAction(focusableAction, opts ?? (() => ({})));
+export const navScope = () => fromAction(navScopeAction);

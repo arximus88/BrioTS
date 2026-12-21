@@ -83,7 +83,7 @@
     {#if proxy.state !== "n/a"}
       <section>
         <h2>Діагностика</h2>
-        <p class="status" class:ok={proxy.state === "on"}>
+        <p class={["status", { ok: proxy.state === "on" }]}>
           Локальний проксі: {proxy.state === "on" ? "працює" : "не працює — UAFLIX і AniTube можуть не відтворюватися"}
         </p>
         {#if proxy.state === "down" && proxy.error}<p class="err">{proxy.error}</p>{/if}

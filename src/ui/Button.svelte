@@ -27,11 +27,10 @@
 </script>
 
 <button
-  class="btn {variant}"
-  class:icon-only={!children}
+  class={["btn", variant, { "icon-only": !children }]}
   {disabled}
   aria-label={label}
-  use:focusable={{ autofocus }}
+  {@attach focusable(() => ({ autofocus }))}
   {onclick}
 >
   {#if icon}<Icon name={icon} size={30} fill={iconFill} />{/if}

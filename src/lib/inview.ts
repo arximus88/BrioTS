@@ -1,5 +1,7 @@
+import { fromAction } from "svelte/attachments";
+
 /**
- * Svelte-action: виклик, коли елемент наближається до видимої області свого скрол-контейнера.
+ * Attachment `{@attach inView(() => ({ onenter, margin }))}`: виклик, коли елемент наближається до видимої області свого скрол-контейнера.
  * Для лінивих полиць головної й автопідвантаження сітки — щоб ТВ не тягнув усе одразу.
  *
  * Корінь — найближчий `<main>` (екран, що прокручується), бо інакше `rootMargin` діє лише
@@ -11,7 +13,7 @@ export interface InViewOptions {
   onenter: () => void;
 }
 
-export function inView(node: HTMLElement, opts: InViewOptions) {
+function inViewAction(node: HTMLElement, opts: InViewOptions) {
   let current = opts;
   const root = node.closest("main");
   const io = new IntersectionObserver(
@@ -30,3 +32,5 @@ export function inView(node: HTMLElement, opts: InViewOptions) {
     },
   };
 }
+
+export const inView = (opts: () => InViewOptions) => fromAction(inViewAction, opts);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { onDestroy, onMount } from "svelte";
   import { availableKeys, stream, type StreamData } from "../lib/sources";
   import type { Translator } from "../lib/sources/types";
@@ -460,7 +461,7 @@
   });
 </script>
 
-<div class="player" class:plane={avplay} use:navScope>
+<div class={["player", { plane: avplay }]} {@attach navScope()}>
   {#if avplay}
     <object type="application/avplayer" class="surface" title="video"></object>
   {:else}
@@ -486,7 +487,7 @@
       </div>
     </div>
   {:else if !error}
-    <div class="osd" class:hidden={!osd || menu} class:rail-open={railFocus}>
+    <div class={["osd", { hidden: !osd || menu, "rail-open": railFocus }]}>
       <div class="scrim-top"></div>
       <div class="scrim-bottom"></div>
 
@@ -498,15 +499,15 @@
         </p>
       </header>
 
-      <div class="bottom" class:with-rail={hasRail}>
+      <div class={["bottom", { "with-rail": hasRail }]}>
         <div class="timeline">
           <div class="times">
             <span>{fmt(shownTime)}</span>
             <span class="dim">{dur ? fmt(dur) : "--:--"}</span>
           </div>
           <!-- Повзунок: у фокусі «вліво/вправо» перемотують, а не переходять між кнопками. -->
-          <div class="scrub" role="slider" aria-label="Перемотка" aria-valuemin={0} aria-valuemax={Math.round(dur)} aria-valuenow={Math.round(shownTime)} tabindex="-1" use:focusable>
-            <div class="track" class:seeking={pendingSeek !== null}>
+          <div class="scrub" role="slider" aria-label="Перемотка" aria-valuemin={0} aria-valuemax={Math.round(dur)} aria-valuenow={Math.round(shownTime)} tabindex="-1" {@attach focusable()}>
+            <div class={["track", { seeking: pendingSeek !== null }]}>
               <div class="fill" style:width="{dur ? (shownTime / dur) * 100 : 0}%"></div>
               <div class="knob" style:left="{dur ? (shownTime / dur) * 100 : 0}%"></div>
             </div>
@@ -516,7 +517,7 @@
         <div class="controls" data-nav-group>
           <div class="side left">
             {#if translators.length > 1}
-              <button class="pill glass" use:focusable onclick={() => openMenu("voice")}>
+              <button class="pill glass" {@attach focusable()} onclick={() => openMenu("voice")}>
                 <Icon name="languages" size={28} /><span>{translatorName}</span>
               </button>
             {/if}
@@ -524,28 +525,28 @@
 
           <div class="transport">
             {#if isSeries}
-              <button class="ctl glass small" aria-label="Попередня серія" disabled={!prevEp} use:focusable onclick={() => goEp(prevEp)}>
+              <button class="ctl glass small" aria-label="Попередня серія" disabled={!prevEp} {@attach focusable()} onclick={() => goEp(prevEp)}>
                 <Icon name="skipBack" size={26} fill />
               </button>
             {/if}
-            <button class="ctl glass" aria-label="Назад на {step()} с" use:focusable onclick={() => seekBy(-step())}>
+            <button class="ctl glass" aria-label="Назад на {step()} с" {@attach focusable()} onclick={() => seekBy(-step())}>
               <Icon name="rotateCcw" size={30} />
             </button>
-            <button class="ctl glass play" aria-label="Пауза / відтворення" use:focusable={{ autofocus: true }} onclick={toggle}>
+            <button class="ctl glass play" aria-label="Пауза / відтворення" {@attach focusable(() => ({ autofocus: true }))} onclick={toggle}>
               <Icon name={playing ? "pause" : "play"} size={40} fill />
             </button>
-            <button class="ctl glass" aria-label="Вперед на {step()} с" use:focusable onclick={() => seekBy(step())}>
+            <button class="ctl glass" aria-label="Вперед на {step()} с" {@attach focusable()} onclick={() => seekBy(step())}>
               <Icon name="rotateCw" size={30} />
             </button>
             {#if isSeries}
-              <button class="ctl glass small" aria-label="Наступна серія" disabled={!nextEp} use:focusable onclick={() => goEp(nextEp)}>
+              <button class="ctl glass small" aria-label="Наступна серія" disabled={!nextEp} {@attach focusable()} onclick={() => goEp(nextEp)}>
                 <Icon name="skipForward" size={26} fill />
               </button>
             {/if}
           </div>
 
           <div class="side right">
-            <button class="ctl glass" aria-label="Налаштування" use:focusable onclick={() => openMenu("root")}>
+            <button class="ctl glass" aria-label="Налаштування" {@attach focusable()} onclick={() => openMenu("root")}>
               <Icon name="settings" size={30} />
             </button>
           </div>
@@ -560,8 +561,8 @@
             onfocusout={() => (railFocus = false)}
           >
             {#each epList as e (e.season + ":" + e.episode)}
-              {@const current = isCurrent(e)}
-              <button class="ep" aria-current={current} use:focusable onclick={() => pickEpisode(e)}>
+              {const current = $derived(isCurrent(e))}
+              <button class="ep" aria-current={current} {@attach focusable()} onclick={() => pickEpisode(e)}>
                 <div class="thumb">
                   {#if initial.thumb}<img src={initial.thumb} alt="" loading="lazy" />{/if}
                   <span class="num">{e.episode}</span>
@@ -580,7 +581,7 @@
     </div>
 
     {#if upNext && nextEp}
-      <button class="upnext glass" class:raised={osd} use:focusable onclick={() => goEp(nextEp)}>
+      <button class={["upnext glass", { raised: osd }]} {@attach focusable()} onclick={() => goEp(nextEp)}>
         <div class="thumb">
           {#if initial.thumb}<img src={initial.thumb} alt="" />{/if}
           <span class="num">{nextEp.episode}</span>
@@ -601,13 +602,13 @@
 
   {#if menu}
     <div class="menu-scrim"></div>
-    <aside class="menu glass" use:navScope>
+    <aside class="menu glass" {@attach navScope()}>
       {#key menu}
-        <div class="menu-body" use:focusSelected>
+        <div class="menu-body" {@attach fromAction(focusSelected)}>
           {#if menu === "root"}
             <h2 class="menu-title">Налаштування</h2>
             {#each rows as r (r.id)}
-              <button class="mrow" data-row={r.id} use:focusable onclick={() => (menu = r.id)}>
+              <button class="mrow" data-row={r.id} {@attach focusable()} onclick={() => (menu = r.id)}>
                 <Icon name={r.icon} size={30} />
                 <span class="mtext"><span class="mlabel">{r.label}</span><span class="mvalue">{r.value}</span></span>
                 <Icon name="chevronRight" size={28} />
@@ -618,20 +619,20 @@
                 class="mrow"
                 role="switch"
                 aria-checked={library.settings.autoplayNext}
-                use:focusable
+                {@attach focusable()}
                 onclick={() => library.updateSettings({ autoplayNext: !library.settings.autoplayNext })}
               >
                 <Icon name="skipForward" size={30} />
                 <span class="mtext"><span class="mlabel">Наступна серія автоматично</span></span>
-                <span class="switch" class:on={library.settings.autoplayNext}></span>
+                <span class={["switch", { on: library.settings.autoplayNext }]}></span>
               </button>
             {/if}
           {:else}
-            <button class="mback" use:focusable onclick={backToRoot}>
+            <button class="mback" {@attach focusable()} onclick={backToRoot}>
               <Icon name="chevronLeft" size={30} /><span>{menuTitle}</span>
             </button>
             {#each options as o (o.key)}
-              <button class="mrow option" role="menuitemradio" aria-checked={o.selected} use:focusable onclick={o.pick}>
+              <button class="mrow option" role="menuitemradio" aria-checked={o.selected} {@attach focusable()} onclick={o.pick}>
                 <span class="check">{#if o.selected}<Icon name="check" size={28} stroke={2.5} />{/if}</span>
                 <span class="mtext"><span class="mlabel">{o.label}</span></span>
               </button>

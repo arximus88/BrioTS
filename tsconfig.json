@@ -16,5 +16,6 @@
     "allowJs": false,
     "noEmit": true
   },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "include": ["src/**/*.ts", "src/**/*.svelte", "tests/**/*.ts", "scripts/**/*.ts", "vite.config.ts", "svelte.config.js"]
 }

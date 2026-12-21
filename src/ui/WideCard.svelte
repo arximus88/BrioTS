@@ -45,12 +45,12 @@
   const src = $derived(wide ?? poster);
 </script>
 
-<button class="card" use:focusable={{ autofocus }} {onclick} aria-label={title}>
+<button class="card" {@attach focusable(() => ({ autofocus }))} {onclick} aria-label={title}>
   <span class="frame">
     {#if src && !failed}
       <img
         referrerpolicy="no-referrer"
-        class:poster-crop={!wide}
+        class={{ "poster-crop": !wide }}
         {src}
         alt=""
         loading="lazy"
@@ -60,7 +60,7 @@
     {/if}
     <span class="shade"></span>
     {#if rating}<span class="rating"><Icon name="star" size={18} fill />{rating}</span>{/if}
-    <span class="text" class:above-bar={progress !== undefined}>
+    <span class={["text", { "above-bar": progress !== undefined }]}>
       <span class="title">{title}</span>
       {#if subtitle}<span class="sub">{subtitle}</span>{/if}
     </span>

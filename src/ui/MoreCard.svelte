@@ -6,7 +6,7 @@
   let { label, wide = false, onclick }: { label: string; /** У ряду карток 16:9. */ wide?: boolean; onclick?: () => void } = $props();
 </script>
 
-<button class="more" class:wide use:focusable {onclick}>
+<button class={["more", { wide }]} {@attach focusable()} {onclick}>
   <span class="frame">
     <Icon name="arrowRight" size={48} />
     <span class="label">{label}</span>

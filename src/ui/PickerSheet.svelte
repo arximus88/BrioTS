@@ -30,7 +30,7 @@
 </script>
 
 <div class="scrim" role="presentation">
-  <div class="sheet" role="dialog" aria-label={title} use:navScope>
+  <div class="sheet" role="dialog" aria-label={title} {@attach navScope()}>
     <h2>{title}</h2>
     <div class="options" data-nav-group>
       {#each options as o (o.value)}

@@ -57,7 +57,7 @@
 
 <svelte:document onfocusin={onFocusIn} />
 
-<div class="base" inert={covered} class:covered>
+<div class={["base", { covered }]} inert={covered}>
   <Sidebar />
   {#key router.tab}
     {#if router.tab === "home"}
@@ -75,7 +75,7 @@
 </div>
 
 {#each router.overlays as o, i (o.kind === "player" ? "player" : `d${i}:${o.card.url}`)}
-  <div class="layer" inert={i < router.overlays.length - 1} class:covered={i < router.overlays.length - 1}>
+  <div class={["layer", { covered: i < router.overlays.length - 1 }]} inert={i < router.overlays.length - 1}>
     {#if o.kind === "details"}
       <Details card={o.card} />
     {:else}

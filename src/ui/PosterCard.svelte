@@ -26,7 +26,7 @@
   let failed = $state(false);
 </script>
 
-<button class="card" use:focusable={{ autofocus }} {onclick} aria-label={title}>
+<button class="card" {@attach focusable(() => ({ autofocus }))} {onclick} aria-label={title}>
   <span class="frame">
     {#if poster && !failed}
       <img referrerpolicy="no-referrer" src={poster} alt="" loading="lazy" decoding="async" onerror={() => (failed = true)} />

@@ -23,11 +23,9 @@
 </script>
 
 <button
-  class="chip"
-  class:selected={selected || removable}
-  class:removable
+  class={["chip", { selected: selected || removable, removable }]}
   aria-pressed={removable ? undefined : selected}
-  use:focusable={{ autofocus }}
+  {@attach focusable(() => ({ autofocus }))}
   {onclick}
   {onfocus}
 >

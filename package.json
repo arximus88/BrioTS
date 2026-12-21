@@ -17,13 +17,14 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
+    "@sveltejs/ts-content-mapper": "^0.2.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
-    "@types/bun": "^1.4.5",
-    "hls.js": "^1.7.4",
-    "playwright-core": "^1.66.0",
-    "svelte": "^5.60.2",
-    "svelte-check": "^4.7.9",
-    "typescript": "^6",
-    "vite": "^8.4.1"
+    "@types/bun": "^1.5.0",
+    "hls.js": "^1.7.5",
+    "playwright-core": "^1.66.1",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
   }
 }

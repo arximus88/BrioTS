@@ -79,7 +79,7 @@
   {/if}
 
   {#if hero && pick}
-    <section class="hero" class:with-backdrop={Boolean(pick.backdrop)}>
+    <section class={["hero", { "with-backdrop": Boolean(pick.backdrop) }]}>
       {#if pick.backdrop}
         <img referrerpolicy="no-referrer" class="hero-backdrop" src={pick.backdrop} alt="" />
         <div class="hero-scrim"></div>
@@ -122,7 +122,7 @@
   {:else}
     <Rail title="Новинки">
       {#each feed.filter((c) => c.url !== hero?.url).slice(0, 24) as c (c.url)}
-        {@const y = yearOf(c)}
+        {const y = $derived(yearOf(c))}
         <WideCard
           title={c.title}
           poster={c.poster}

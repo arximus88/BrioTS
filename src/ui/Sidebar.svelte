@@ -77,16 +77,15 @@
     onfocusout={() => (focused = null)}
   >
     {#each GROUPS as group, gi (gi)}
-      <ul class:round={group.length === 1}>
+      <ul class={{ round: group.length === 1 }}>
         {#each group as it (it.tab)}
           <li>
             <button
-              class="item"
-              class:active={router.tab === it.tab}
+              class={["item", { active: router.tab === it.tab }]}
               aria-current={router.tab === it.tab ? "page" : undefined}
               data-tab={it.tab}
               aria-label={it.label}
-              use:focusable
+              {@attach focusable()}
               onclick={() => open(it.tab, false)}
             >
               <Icon

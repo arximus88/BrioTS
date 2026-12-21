@@ -130,7 +130,7 @@
     {/if}
   {:else if !exhausted}
     <!-- Автопідвантаження, коли кінець сітки наближається; кнопка — запасний шлях -->
-    <div class="center" use:inView={{ margin: 900, onenter: more }}>
+    <div class="center" {@attach inView(() => ({ margin: 900, onenter: more }))}>
       <Button onclick={more}>Показати ще</Button>
     </div>
   {/if}

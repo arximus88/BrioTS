@@ -11,12 +11,12 @@
     $props();
 </script>
 
-<button class="row" role="switch" aria-checked={checked} use:focusable={{ autofocus }} onclick={() => onchange(!checked)}>
+<button class="row" role="switch" aria-checked={checked} {@attach focusable(() => ({ autofocus }))} onclick={() => onchange(!checked)}>
   <span class="text">
     <span class="label">{label}</span>
     {#if hint}<span class="hint">{hint}</span>{/if}
   </span>
-  <span class="switch" class:on={checked}><span class="knob"></span></span>
+  <span class={["switch", { on: checked }]}><span class="knob"></span></span>
 </button>
 
 <style>
