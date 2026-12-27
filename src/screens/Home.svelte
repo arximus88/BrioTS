@@ -39,6 +39,8 @@
     .catch(() => (pick = null))
     .finally(() => (heroLoading = false));
   const hero = $derived(pick?.card);
+  /** Кадр на весь екран — 1920 px. Цього розміру немає в документації TMDB, тож запасний — 1280 px. */
+  let backdropFull = $state(true);
   const watching = $derived(library.continueWatching.slice(0, 20));
   const later = $derived(library.watchLater.slice(0, 20));
 
@@ -61,47 +63,85 @@
   }
 </script>
 
-<Screen>
-  <!-- Є незавершений перегляд — він перший: найчастіша дія відкриття застосунку. -->
-  {#if watching.length}
-    <Rail title="Продовжити перегляд">
-      {#each watching as p (p.url)}
-        <WideCard
-          title={p.title}
-          poster={p.poster}
-          kind={kindOf(p.entityType) === "series" ? "tv" : kindOf(p.entityType) === "films" ? "movie" : undefined}
-          subtitle={p.season > 1 || p.episode > 1 ? `Сезон ${p.season}, серія ${p.episode}` : ""}
-          progress={p.durationSec ? p.positionSec / p.durationSec : 0}
-          onclick={() => openCard(p)}
-        />
-      {/each}
-    </Rail>
-  {/if}
+{#snippet continueRail()}
+  <Rail title="Продовжити перегляд">
+    {#each watching as p, i (p.url)}
+      <WideCard
+        title={p.title}
+        poster={p.poster}
+        kind={kindOf(p.entityType) === "series" ? "tv" : kindOf(p.entityType) === "films" ? "movie" : undefined}
+        subtitle={p.season > 1 || p.episode > 1 ? `Сезон ${p.season}, серія ${p.episode}` : ""}
+        progress={p.durationSec ? p.positionSec / p.durationSec : 0}
+        autofocus={i === 0}
+        onclick={() => openCard(p)}
+      />
+    {/each}
+  </Rail>
+{/snippet}
 
-  {#if hero && pick}
-    <section class={["hero", { "with-backdrop": Boolean(pick.backdrop) }]}>
+{#snippet freshRail()}
+  <Rail title="Новинки">
+    {#each feed.filter((c) => c.url !== hero?.url).slice(0, 24) as c (c.url)}
+      {const y = $derived(yearOf(c))}
+      <WideCard
+        title={c.title}
+        poster={c.poster}
+        subtitle={cardSubtitle(c)}
+        rating={c.rating}
+        year={Number.isNaN(y) ? undefined : String(y)}
+        kind={kindOf(c.entityType) === "series" ? "tv" : kindOf(c.entityType) === "films" ? "movie" : undefined}
+        onclick={() => openCard(c)}
+      />
+    {/each}
+    <MoreCard wide label="Усі новинки фільмів" onclick={() => router.openCategory("films", { sort: "new" })} />
+  </Rail>
+{/snippet}
+
+<Screen>
+  <!--
+    Перший екран цілком: кадр банера — тло, внизу поверх нього ряд, з якого зручно почати
+    («Продовжити перегляд», а поки нема чого продовжувати — «Новинки»).
+    Висота стала, тож нічого не стрибає, коли банер чи каталог довантажуються.
+  -->
+  <section class="stage">
+    {#if hero && pick}
       {#if pick.backdrop}
-        <img referrerpolicy="no-referrer" class="hero-backdrop" src={pick.backdrop} alt="" />
-        <div class="hero-scrim"></div>
+        <img
+          referrerpolicy="no-referrer"
+          class="backdrop"
+          src={backdropFull ? pick.backdrop.replace("/w1280/", "/w1920_and_h1080_multi_faces/") : pick.backdrop}
+          alt=""
+          onerror={() => (backdropFull = false)}
+        />
+      {:else if hero.poster}
+        <img referrerpolicy="no-referrer" class="hero-poster" src={hero.poster} alt="" />
       {/if}
-      <div class="hero-text">
+    {/if}
+    <div class="scrim"></div>
+
+    <div class="hero-text">
+      {#if hero && pick}
         <span class="kicker">{pick.label}</span>
         <h1>{hero.title}</h1>
         <p class="meta">{cardSubtitle(hero)}</p>
         {#if pick.overview}<p class="overview">{pick.overview}</p>{/if}
-        <div class="actions">
+        <div class="actions" data-nav-group>
           <Button variant="primary" icon="info" onclick={() => openCard(hero)}>Докладніше</Button>
           <Button icon={library.inWatchLater(hero.url) ? "check" : "bookmark"} onclick={() => library.toggleWatchLater(hero)}>
             {library.inWatchLater(hero.url) ? "У списку" : "Дивитися пізніше"}
           </Button>
         </div>
-      </div>
-      {#if hero.poster}<img referrerpolicy="no-referrer" class="hero-poster" src={hero.poster} alt="" />{/if}
-    </section>
-  {:else if heroLoading}
-    <!-- Місце під банер, поки він вантажиться: екран не стрибає, коли банер з'являється. -->
-    <section class="hero skeleton" aria-hidden="true"></section>
-  {/if}
+      {/if}
+    </div>
+
+    <div class="stage-rail">
+      {#if watching.length}
+        {@render continueRail()}
+      {:else if !loading && !heroLoading && !error}
+        {@render freshRail()}
+      {/if}
+    </div>
+  </section>
 
   <!-- Решта — після банера: інакше перший ряд забирає фокус, поки банер ще ранжується. -->
   {#if later.length && !heroLoading}
@@ -120,21 +160,7 @@
       <Button icon="rotateCw" onclick={load}>Спробувати ще</Button>
     </Message>
   {:else}
-    <Rail title="Новинки">
-      {#each feed.filter((c) => c.url !== hero?.url).slice(0, 24) as c (c.url)}
-        {const y = $derived(yearOf(c))}
-        <WideCard
-          title={c.title}
-          poster={c.poster}
-          subtitle={cardSubtitle(c)}
-          rating={c.rating}
-          year={Number.isNaN(y) ? undefined : String(y)}
-          kind={kindOf(c.entityType) === "series" ? "tv" : kindOf(c.entityType) === "films" ? "movie" : undefined}
-          onclick={() => openCard(c)}
-        />
-      {/each}
-      <MoreCard wide label="Усі новинки фільмів" onclick={() => router.openCategory("films", { sort: "new" })} />
-    </Rail>
+    {#if watching.length}{@render freshRail()}{/if}
 
     {#each RAILS as r (r.title)}
       <FeedRail title={r.title} load={() => categoryFeed(r.q)} more={{ label: r.more, onclick: () => openAll(r.q) }} />
@@ -144,20 +170,17 @@
 </Screen>
 
 <style>
-  .hero {
+  .stage {
     position: relative;
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    min-height: 440px;
-    margin: 0 var(--safe-x) var(--s-5);
-    padding: var(--s-7);
-    border-radius: var(--r-l);
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 1080px;
+    /* Кадр заходить під верхнє меню: Screen лишає там відступ. */
+    margin: -152px 0 var(--s-5);
     background: linear-gradient(110deg, var(--surface-2) 30%, var(--accent-soft));
-    box-shadow: inset 0 0 0 1px var(--glass-line);
-    overflow: hidden;
   }
-  .hero-backdrop {
+  .backdrop {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -165,25 +188,28 @@
     object-fit: cover;
     object-position: center 25%;
   }
-  .hero-scrim {
+  .scrim {
     position: absolute;
     inset: 0;
+    /* Знизу кадр розчиняється в тлі сторінки, зліва затемнений під текстом, зверху — під меню. */
     background:
-      linear-gradient(90deg, rgba(8, 11, 19, 0.92) 0%, rgba(8, 11, 19, 0.6) 45%, rgba(8, 11, 19, 0.1) 80%),
-      linear-gradient(0deg, rgba(8, 11, 19, 0.7) 0%, rgba(8, 11, 19, 0) 50%),
-      /* Під обкладинкою: легке затемнення справа, щоб постер не зливався з фоном того ж кольору. */
-      linear-gradient(270deg, rgba(8, 11, 19, 0.7) 0%, rgba(8, 11, 19, 0.45) 16%, rgba(8, 11, 19, 0) 34%);
+      linear-gradient(0deg, var(--bg) 0%, rgba(8, 11, 19, 0.82) 24%, rgba(8, 11, 19, 0) 62%),
+      linear-gradient(90deg, rgba(8, 11, 19, 0.86) 0%, rgba(8, 11, 19, 0.5) 38%, rgba(8, 11, 19, 0) 68%),
+      linear-gradient(180deg, rgba(8, 11, 19, 0.6) 0%, rgba(8, 11, 19, 0) 18%);
   }
-  .hero.skeleton {
-    background: var(--surface-2);
+  .stage-rail {
+    position: relative;
+    /* Місце під ряд, поки він вантажиться: текст банера не з'їжджає. */
+    min-height: 340px;
+    padding-bottom: var(--s-4);
   }
   .hero-text {
     position: relative;
-    z-index: 1;
     max-width: 1100px;
     display: flex;
     flex-direction: column;
     gap: var(--s-3);
+    padding: 0 var(--safe-x) var(--s-6);
   }
   .kicker {
     color: var(--accent);
@@ -205,7 +231,7 @@
     color: var(--text-dim);
   }
   .overview {
-    max-width: 900px;
+    max-width: 760px;
     color: var(--text-dim);
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -218,19 +244,18 @@
     gap: var(--s-4);
     margin-top: var(--s-4);
   }
+  /* Без ключа TMDB широкого кадру нема — тоді праворуч стоїть постер. */
   .hero-poster {
     position: absolute;
-    right: var(--s-7);
-    top: 50%;
-    height: 380px;
-    width: 254px;
-    margin-top: -190px;
+    right: var(--safe-x);
+    top: 190px;
+    width: 320px;
+    height: 480px;
     object-fit: cover;
     border-radius: var(--r-m);
     box-shadow:
       0 0 0 1px rgba(255, 255, 255, 0.14),
       var(--shadow-pop);
-    transform: rotate(3deg);
   }
   .center {
     display: flex;

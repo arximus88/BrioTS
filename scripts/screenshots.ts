@@ -53,7 +53,7 @@ async function home(page: Page) {
   // Фон банера (TMDB) приходить пізніше за сам банер: чекаємо, поки картинка справді завантажиться.
   await page
     .waitForFunction(() => {
-      const img = document.querySelector<HTMLImageElement>(".hero-backdrop");
+      const img = document.querySelector<HTMLImageElement>(".backdrop");
       return Boolean(img && img.complete && img.naturalWidth > 0);
     }, null, { timeout: 15_000 })
     .catch(() => console.warn("фон банера не завантажився (нема ключа TMDB?)"));
