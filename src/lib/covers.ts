@@ -3,134 +3,125 @@ import { fromAction } from "svelte/attachments";
 /**
  * Черга обкладинок: `<img {@attach cover(() => url)}>` замість `src`.
  *
- * Полиця з'являється одразу з 20 картками, і без черги всі обкладинки вантажаться й розпаковуються
- * саме під час прокрутки. Тому:
- * - одночасно вантажаться щонайбільше `MAX_ACTIVE`;
- * - поки користувач гортає (і ще `QUIET_MS`), нові не починаються;
- * - коли гортання скінчилось, першими йдуть обкладинки, які видно на екрані.
+ * Обкладинки мають бути на місці ще до того, як до них догортають, але двадцять завантажень
+ * за одне натискання гальмують прокрутку. Тому:
+ * - картка вже на екрані → вантажиться негайно, поза чергою й лімітом;
+ * - решта (полиці готуються на кілька наперед, див. FeedRail) вантажиться у фоні по черзі;
+ * - поки користувач гортає (і ще `QUIET_MS`), фон не зупиняється, а лише сповільнюється.
  */
 const MAX_ACTIVE = 6;
+const MAX_ACTIVE_SCROLLING = 2;
 const QUIET_MS = 200;
-/** Запас навколо видимої області, px: сусідні картки готові до того, як до них догортають. */
-const MARGIN = 700;
 
 export interface CoverQueue<T> {
-  /** Додає групу на початок черги, зберігаючи порядок усередині групи. */
-  add(items: T[]): void;
+  /** У фонову чергу, у порядку появи. */
+  add(item: T): void;
+  /** Елемент на екрані: почати негайно. */
+  urgent(item: T): void;
   remove(item: T): void;
   /** Елемент завантажився, впав або зник. */
   done(item: T): void;
-  /** Користувач гортає: нові завантаження чекають. */
-  hold(): void;
+  /** Користувач гортає: фон вантажиться повільніше. */
+  scrolling(): void;
 }
 
 export function createCoverQueue<T>(
   start: (item: T) => void,
   opts: {
     max: number;
+    maxScrolling: number;
     quietMs: number;
-    /** Чи видно елемент просто зараз: після паузи такі йдуть першими. */
-    visible?: (item: T) => boolean;
     now?: () => number;
     later?: (fn: () => void, ms: number) => void;
   },
 ): CoverQueue<T> {
   const now = opts.now ?? (() => performance.now());
   const later = opts.later ?? ((fn, ms) => void setTimeout(fn, ms));
-  let pending: T[] = [];
+  // Set зберігає порядок додавання й видаляє за O(1).
+  const pending = new Set<T>();
   const active = new Set<T>();
   let quietAt = -Infinity;
   let waking = false;
 
+  function begin(item: T) {
+    pending.delete(item);
+    active.add(item);
+    start(item);
+  }
+
   function pump() {
     const wait = quietAt - now();
-    if (wait > 0) {
-      if (pending.length && !waking) {
-        waking = true;
-        later(() => {
-          waking = false;
-          if (opts.visible && quietAt <= now()) {
-            const seen = new Set(pending.filter(opts.visible));
-            pending = [...seen, ...pending.filter((i) => !seen.has(i))];
-          }
-          pump();
-        }, wait);
-      }
-      return;
+    const limit = wait > 0 ? opts.maxScrolling : opts.max;
+    for (const item of pending) {
+      if (active.size >= limit) break;
+      begin(item);
     }
-    while (active.size < opts.max && pending.length) {
-      const item = pending.shift()!;
-      active.add(item);
-      start(item);
+    if (wait > 0 && pending.size && !waking) {
+      waking = true;
+      later(() => {
+        waking = false;
+        pump();
+      }, wait);
     }
   }
 
   return {
-    add(items) {
-      const fresh = items.filter((i) => !active.has(i));
-      pending = [...fresh, ...pending.filter((i) => !fresh.includes(i))];
+    add(item) {
+      if (active.has(item)) return;
+      pending.add(item);
       pump();
     },
+    urgent(item) {
+      if (pending.has(item)) begin(item);
+    },
     remove(item) {
-      pending = pending.filter((i) => i !== item);
+      pending.delete(item);
       if (active.delete(item)) pump();
     },
     done(item) {
       if (active.delete(item)) pump();
     },
-    hold() {
+    scrolling() {
       quietAt = now() + opts.quietMs;
     },
   };
 }
 
-function onScreen(img: HTMLElement): boolean {
-  const r = img.getBoundingClientRect();
-  return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
-}
-
 const urls = new WeakMap<HTMLImageElement, string>();
-const queue = createCoverQueue<HTMLImageElement>(
-  (img) => {
-    const url = urls.get(img);
-    if (url) img.src = url;
-    else queue.done(img);
-  },
-  { max: MAX_ACTIVE, quietMs: QUIET_MS, visible: onScreen },
-);
+const queue = createCoverQueue<HTMLImageElement>((img) => void (img.src = urls.get(img) ?? ""), {
+  max: MAX_ACTIVE,
+  maxScrolling: MAX_ACTIVE_SCROLLING,
+  quietMs: QUIET_MS,
+});
 
 if (typeof window !== "undefined") {
-  window.addEventListener("keydown", (e) => e.key.startsWith("Arrow") && queue.hold(), true);
+  window.addEventListener("keydown", (e) => e.key.startsWith("Arrow") && queue.scrolling(), true);
 }
 
-const observers = new WeakMap<Element, IntersectionObserver>();
+let onScreen: IntersectionObserver | undefined;
 
-/** Один спостерігач на ряд чи сітку. Коли картка поруч, вона стає в чергу. */
-function observerFor(root: Element): IntersectionObserver {
-  let io = observers.get(root);
-  if (!io) {
-    io = new IntersectionObserver(
-      (entries) => {
-        const near = entries.filter((e) => e.isIntersecting).map((e) => e.target as HTMLImageElement);
-        for (const img of near) io!.unobserve(img);
-        if (near.length) queue.add(near);
-      },
-      { root, rootMargin: `${MARGIN}px` },
-    );
-    observers.set(root, io);
-  }
-  return io;
+/** Один спостерігач на весь застосунок: коли картка з'являється на екрані, її черга — зараз. */
+function screenObserver(): IntersectionObserver {
+  onScreen ??= new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      onScreen!.unobserve(e.target);
+      queue.urgent(e.target as HTMLImageElement);
+    }
+  });
+  return onScreen;
 }
 
 function coverAction(img: HTMLImageElement, url: string) {
-  const root = img.closest("[data-nav-group]") ?? img.closest("main");
-  const io = root && observerFor(root);
-  const settled = () => queue.done(img);
+  const settled = () => {
+    onScreen?.unobserve(img);
+    queue.done(img);
+  };
   img.addEventListener("load", settled);
   img.addEventListener("error", settled);
   urls.set(img, url);
-  if (io) io.observe(img);
-  else queue.add([img]);
+  screenObserver().observe(img);
+  queue.add(img);
   return {
     update(next: string) {
       if (next === urls.get(img)) return;
@@ -139,7 +130,7 @@ function coverAction(img: HTMLImageElement, url: string) {
       if (img.src) img.src = next;
     },
     destroy() {
-      io?.unobserve(img);
+      onScreen?.unobserve(img);
       img.removeEventListener("load", settled);
       img.removeEventListener("error", settled);
       queue.remove(img);

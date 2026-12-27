@@ -24,6 +24,9 @@
     limit?: number;
   } = $props();
 
+  /** Запас, px: полиця вантажиться за дві-три полиці до екрана, тож догортаєш уже до готових обкладинок. */
+  const AHEAD = 1600;
+
   let phase = $state<"idle" | "loading" | "ready" | "empty">("idle");
   let cards = $state<MediaCard[]>([]);
 
@@ -40,7 +43,7 @@
 </script>
 
 {#if phase !== "empty"}
-  <div class="lazy" {@attach inView(() => ({ onenter: start }))}>
+  <div class="lazy" {@attach inView(() => ({ onenter: start, margin: AHEAD }))}>
     <Rail {title}>
       {#if phase === "ready"}
         {#each cards as c (c.url)}

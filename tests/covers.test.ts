@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { createCoverQueue } from "../src/lib/covers";
 
-function setup(max = 2, visible?: (i: string) => boolean) {
+function setup(max = 2, maxScrolling = 1) {
   let time = 0;
   const timers: Array<{ at: number; fn: () => void }> = [];
   const started: string[] = [];
   const q = createCoverQueue<string>((i) => started.push(i), {
     max,
+    maxScrolling,
     quietMs: 300,
-    visible,
     now: () => time,
     later: (fn, ms) => timers.push({ at: time + ms, fn }),
   });
@@ -16,50 +16,52 @@ function setup(max = 2, visible?: (i: string) => boolean) {
     time += ms;
     for (const t of timers.splice(0)) t.at <= time ? t.fn() : timers.push(t);
   };
-  return { q, started, advance };
+  const add = (...items: string[]) => items.forEach((i) => q.add(i));
+  return { q, add, started, advance };
 }
 
 describe("черга обкладинок", () => {
-  test("не вантажить більше за ліміт", () => {
-    const { q, started } = setup();
-    q.add(["a", "b", "c"]);
+  test("фон не вантажить більше за ліміт і йде по порядку", () => {
+    const { q, add, started } = setup();
+    add("a", "b", "c");
     expect(started).toEqual(["a", "b"]);
     q.done("a");
     expect(started).toEqual(["a", "b", "c"]);
   });
 
-  test("поки гортають, нових не починає, а потім продовжує сама", () => {
-    const { q, started, advance } = setup();
-    q.hold();
-    q.add(["a"]);
-    advance(200);
-    q.hold();
-    advance(200);
-    expect(started).toEqual([]);
-    advance(100);
+  test("те, що на екрані, вантажиться негайно — навіть під час гортання й понад ліміт", () => {
+    const { q, add, started } = setup();
+    q.scrolling();
+    add("a", "b", "c", "d");
+    expect(started).toEqual(["a"]);
+    q.urgent("d");
+    q.urgent("c");
+    expect(started).toEqual(["a", "d", "c"]);
+  });
+
+  test("під час гортання фон лише сповільнюється, а потім сам набирає швидкість", () => {
+    const { q, add, started, advance } = setup();
+    q.scrolling();
+    add("a", "b", "c", "d");
+    expect(started).toEqual(["a"]);
+    q.done("a");
+    expect(started).toEqual(["a", "b"]);
+    advance(300);
+    expect(started).toEqual(["a", "b", "c"]);
+  });
+
+  test("термінове для вже початої чи прибраної картки нічого не робить", () => {
+    const { q, add, started } = setup(1);
+    add("a", "b");
+    q.urgent("a");
+    q.remove("b");
+    q.urgent("b");
     expect(started).toEqual(["a"]);
   });
 
-  test("нова полиця йде перед старою", () => {
-    const { q, started } = setup(1);
-    q.add(["a", "b"]);
-    q.add(["x", "y"]);
-    for (const i of ["a", "x", "y"]) q.done(i);
-    expect(started).toEqual(["a", "x", "y", "b"]);
-  });
-
-  test("після гортання першими йдуть видимі", () => {
-    const { q, started, advance } = setup(1, (i) => i === "c");
-    q.hold();
-    q.add(["a", "b", "c"]);
-    advance(300);
-    q.done("c");
-    expect(started).toEqual(["c", "a"]);
-  });
-
   test("картка, що зникла, звільняє місце", () => {
-    const { q, started } = setup(1);
-    q.add(["a", "b", "c"]);
+    const { q, add, started } = setup(1);
+    add("a", "b", "c");
     q.remove("b");
     q.remove("a");
     expect(started).toEqual(["a", "c"]);
