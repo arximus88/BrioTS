@@ -17,6 +17,8 @@ export interface Progress {
   positionSec: number;
   durationSec: number;
   updatedAt: number;
+  /** Серіал (навіть якщо S1E1) чи фільм. У старих записах немає. */
+  isSeries?: boolean;
 }
 
 /** Елемент списку «Дивитися пізніше» (раніше — «закладка»). */
@@ -27,6 +29,15 @@ export interface Bookmark {
   source: SourceId;
   entityType: string;
   addedAt: number;
+  /** Категорія закладки в застосунках KFDX (`planned`, `favorites`); з'являється після синхронізації. */
+  category?: string;
+}
+
+/** Зміна, яку зробила людина. Її слухає синхронізація (src/lib/sync). */
+export interface LibraryChange {
+  kind: "progress" | "watchLater";
+  urls: string[];
+  removed: boolean;
 }
 
 export type Accent = "ember" | "lagoon" | "violet" | "lime" | "neutral";
@@ -71,6 +82,15 @@ class Library {
   watchLater = $state<Bookmark[]>(loadWatchLater());
   settings = $state<Settings>({ ...DEFAULT_SETTINGS, ...load<Partial<Settings>>("settings", {}) });
   searches = $state<string[]>(load("searches", []));
+  onchange: ((c: LibraryChange) => void) | null = null;
+
+  /** Стан після злиття з іншими пристроями; `onchange` не спрацьовує. */
+  applySync(progress: Progress[], watchLater: Bookmark[]): void {
+    this.progress = progress.slice(0, MAX_HISTORY);
+    this.watchLater = watchLater;
+    save("progress", this.progress);
+    save("watchlater", this.watchLater);
+  }
 
   /** Незавершені перегляди, найсвіжіші першими. */
   get continueWatching(): Progress[] {
@@ -90,16 +110,20 @@ class Library {
     const rest = this.progress.filter((x) => x.url !== p.url);
     this.progress = [{ ...p, updatedAt: Date.now() }, ...rest].slice(0, MAX_HISTORY);
     save("progress", this.progress);
+    this.onchange?.({ kind: "progress", urls: [p.url], removed: false });
   }
 
   removeProgress(url: string): void {
     this.progress = this.progress.filter((p) => p.url !== url);
     save("progress", this.progress);
+    this.onchange?.({ kind: "progress", urls: [url], removed: true });
   }
 
   clearProgress(): void {
+    const urls = this.progress.map((p) => p.url);
     this.progress = [];
     save("progress", this.progress);
+    this.onchange?.({ kind: "progress", urls, removed: true });
   }
 
   inWatchLater(url: string): boolean {
@@ -115,7 +139,9 @@ class Library {
       this.watchLater = [{ url, title, poster, source, entityType, addedAt: Date.now() }, ...this.watchLater];
     }
     save("watchlater", this.watchLater);
-    return this.inWatchLater(card.url);
+    const added = this.inWatchLater(card.url);
+    this.onchange?.({ kind: "watchLater", urls: [card.url], removed: !added });
+    return added;
   }
 
   /** @deprecated Сумісність зі старими викликами: закладки тепер — «Дивитися пізніше». */

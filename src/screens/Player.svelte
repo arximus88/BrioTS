@@ -157,6 +157,7 @@
       episode: episode.episode,
       positionSec: cur,
       durationSec: dur,
+      isSeries,
     });
   }
 
