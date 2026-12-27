@@ -176,7 +176,19 @@ export function parsePlayerjsHtml(
     };
   }
 
-  const nodes = parseNodes(unescaped);
+  return parsePlayerjsTree(unescaped, providerPrefix, defaultTranslatorName);
+}
+
+/**
+ * Розбирає JSON-дерево Playerjs (`[{title, folder|file}]`) — те саме, що всередині embed-сторінки,
+ * але вже готовим рядком (так його віддає, наприклад, API AnimeON).
+ */
+export function parsePlayerjsTree(
+  json: string,
+  providerPrefix: string,
+  defaultTranslatorName: string,
+): ParsedPlayerJs | undefined {
+  const nodes = parseNodes(json);
   if (!nodes || nodes.length === 0) return undefined;
 
   const translators: Translator[] = [];
