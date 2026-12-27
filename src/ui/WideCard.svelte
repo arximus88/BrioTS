@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cover } from "../lib/covers";
   import { focusable } from "../lib/nav/nav";
   import { cardBackdrop } from "../lib/sources/tmdb";
   import Icon from "./Icon.svelte";
@@ -51,9 +52,8 @@
       <img
         referrerpolicy="no-referrer"
         class={{ "poster-crop": !wide }}
-        {src}
+        {@attach cover(() => src)}
         alt=""
-        loading="lazy"
         decoding="async"
         onerror={() => (failed = true)}
       />
@@ -89,10 +89,8 @@
     box-shadow: inset 0 0 0 1px var(--glass-line);
     /* Росте здебільшого вгору: знизу часто одразу банер. */
     transform-origin: center 75%;
-    transition:
-      transform var(--dur) var(--ease),
-      box-shadow var(--dur) var(--ease);
   }
+  /* Без анімації, як у PosterCard: дорого під час прокрутки. */
   .card:focus .frame {
     transform: scale(var(--focus-scale));
     box-shadow: var(--card-ring), var(--shadow-lift);

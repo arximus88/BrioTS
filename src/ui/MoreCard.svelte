@@ -34,9 +34,6 @@
     color: var(--text-dim);
     text-align: center;
     transform-origin: center 85%;
-    transition:
-      transform var(--dur) var(--ease),
-      background-color var(--dur-fast) linear;
   }
   .label {
     font-size: var(--t-m);

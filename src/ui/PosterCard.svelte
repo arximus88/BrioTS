@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cover } from "../lib/covers";
   import { focusable } from "../lib/nav/nav";
   import Icon from "./Icon.svelte";
 
@@ -29,7 +30,7 @@
 <button class="card" {@attach focusable(() => ({ autofocus }))} {onclick} aria-label={title}>
   <span class="frame">
     {#if poster && !failed}
-      <img referrerpolicy="no-referrer" src={poster} alt="" loading="lazy" decoding="async" onerror={() => (failed = true)} />
+      <img referrerpolicy="no-referrer" {@attach cover(() => poster)} alt="" decoding="async" onerror={() => (failed = true)} />
     {:else}
       <span class="placeholder">{title.slice(0, 1)}</span>
     {/if}
@@ -67,10 +68,8 @@
     /* Росте здебільшого вгору (униз — менше, ніж проміжок до назви),
        тож у фокусі вміщається в звичайні відступи ряду, не торкаючись сусідніх рядів. */
     transform-origin: center 85%;
-    transition:
-      transform var(--dur) var(--ease),
-      box-shadow var(--dur) var(--ease);
   }
+  /* Без анімації: на ТВ вона збігається з прокруткою, і рушій щокадру перемальовує картки. */
   .card:focus .frame {
     transform: scale(var(--focus-scale));
     box-shadow: var(--card-ring), var(--shadow-lift);
@@ -135,12 +134,6 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     color: var(--text-dim);
-  }
-  .title,
-  .sub {
-    transition:
-      transform var(--dur) var(--ease),
-      color var(--dur) var(--ease);
   }
   /* Під збільшеним постером підпис з'їжджає вниз, щоб не липнути до рамки. */
   .card:focus .title,

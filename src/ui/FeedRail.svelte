@@ -58,5 +58,8 @@
   .lazy {
     /* Висота полиці наперед — щоб прокрутка не стрибала, коли картки приїдуть */
     min-height: calc(var(--card-h) + 160px);
+    /* Полиці за межами екрана не малюються. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(var(--card-h) + 160px);
   }
 </style>
