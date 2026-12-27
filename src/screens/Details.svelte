@@ -164,17 +164,23 @@
     });
   }
 
+  /** Озвучка зі збереженого перегляду, якщо вона тут є: запис міг прийти з іншого пристрою. */
+  function savedVoice(): string {
+    const id = progress?.translatorId;
+    return id && d?.translators.some((t) => t.id === id) ? id : translatorId;
+  }
+
   /** «З початку»: для серіалу — поточна серія з нуля, а не перша серія сезону. */
   function restart() {
     if (!progress || !isSeries) return play();
-    translatorId = progress.translatorId ?? translatorId;
+    translatorId = savedVoice();
     season = progress.season;
     play(progress.episode, 0);
   }
 
   function resume() {
     if (!progress) return play();
-    translatorId = progress.translatorId ?? translatorId;
+    translatorId = savedVoice();
     season = progress.season;
     play(progress.episode, progress.positionSec);
   }

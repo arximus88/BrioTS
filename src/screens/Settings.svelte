@@ -5,6 +5,7 @@
   import Button from "../ui/Button.svelte";
   import Chip from "../ui/Chip.svelte";
   import Screen from "../ui/Screen.svelte";
+  import SyncSection from "./SyncSection.svelte";
   import Toggle from "../ui/Toggle.svelte";
 
   const ACCENTS: Array<{ id: Accent; label: string }> = [
@@ -66,6 +67,11 @@
           <Chip selected={library.settings.seekStepSec === s} onclick={() => library.updateSettings({ seekStepSec: s })}>{s} с</Chip>
         {/each}
       </div>
+    </section>
+
+    <section>
+      <h2>Синхронізація</h2>
+      <SyncSection />
     </section>
 
     <section>
