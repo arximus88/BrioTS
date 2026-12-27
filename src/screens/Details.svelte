@@ -118,7 +118,7 @@
   /** Категорія тайтлу — у неї ведуть клікабельні жанри. */
   const category = $derived.by<Category>(() => {
     const t = `${card.entityType} ${card.url}`.toLowerCase();
-    if (card.source === "anitube" || /аніме|anime/.test(t)) return "anime";
+    if (card.source === "anitube" || card.source === "animeon" || /аніме|anime/.test(t)) return "anime";
     if (/мульт|cartoon/.test(t)) return "cartoons";
     return isSeries ? "series" : "films";
   });
