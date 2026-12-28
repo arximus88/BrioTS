@@ -172,6 +172,26 @@ export function request(url: string, opts: HttpOptions = {}): Promise<HttpRespon
   return transport(url, opts);
 }
 
+/**
+ * Файл як Blob (обкладинки). На ТВ — напряму, а якщо не вийшло й локальний проксі працює, то через нього;
+ * у dev — через dev-проксі.
+ */
+export async function getBlob(url: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Blob> {
+  const load = async (target: string, init: RequestInit) => {
+    const res = await withTimeout(target, init, timeoutMs);
+    if (!res.ok) throw new HttpError(`HTTP ${res.status}`, res.status, url);
+    return res.blob();
+  };
+  const viaProxy = (base: string) => load(`${base}/__proxy?url=${encodeURIComponent(url)}`, {});
+  if (import.meta.env?.DEV) return viaProxy("");
+  try {
+    return await load(url, { referrerPolicy: "no-referrer" });
+  } catch (e) {
+    if (proxyInfo.state !== "on") throw e;
+    return viaProxy(TV_PROXY);
+  }
+}
+
 /** Скільки разів поспіль розв'язувати Anubis для одного запиту, перш ніж здатися. */
 const ANUBIS_MAX_SOLVES = 2;
 

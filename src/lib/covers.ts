@@ -1,4 +1,5 @@
 import { fromAction } from "svelte/attachments";
+import { needsShrink, shrink } from "./shrink";
 
 /**
  * Черга обкладинок: `<img {@attach cover(() => url)}>` замість `src`.
@@ -88,7 +89,23 @@ export function createCoverQueue<T>(
 }
 
 const urls = new WeakMap<HTMLImageElement, string>();
-const queue = createCoverQueue<HTMLImageElement>((img) => void (img.src = urls.get(img) ?? ""), {
+/** Уже почали вантажити: нова адреса має діяти одразу, а не чекати черги. */
+const started = new WeakSet<HTMLImageElement>();
+
+function show(img: HTMLImageElement) {
+  const url = urls.get(img) ?? "";
+  started.add(img);
+  if (!needsShrink(url)) {
+    img.src = url;
+    return;
+  }
+  void shrink(url).then((src) => {
+    // Поки зменшували, картка могла зникнути чи дістати іншу картинку.
+    if (urls.get(img) === url) img.src = src;
+  });
+}
+
+const queue = createCoverQueue<HTMLImageElement>(show, {
   max: MAX_ACTIVE,
   maxScrolling: MAX_ACTIVE_SCROLLING,
   quietMs: QUIET_MS,
@@ -127,9 +144,10 @@ function coverAction(img: HTMLImageElement, url: string) {
       if (next === urls.get(img)) return;
       urls.set(img, next);
       // Ще чекає — візьме нову адресу сама; вже показана чи вантажиться — міняємо на місці.
-      if (img.src) img.src = next;
+      if (started.has(img)) show(img);
     },
     destroy() {
+      urls.delete(img);
       onScreen?.unobserve(img);
       img.removeEventListener("load", settled);
       img.removeEventListener("error", settled);
