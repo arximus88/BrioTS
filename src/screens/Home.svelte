@@ -104,20 +104,22 @@
     Висота стала, тож нічого не стрибає, коли банер чи каталог довантажуються.
   -->
   <section class="stage">
-    {#if hero && pick}
-      {#if pick.backdrop}
-        <img
-          referrerpolicy="no-referrer"
-          class="backdrop"
-          src={backdropFull ? pick.backdrop.replace("/w1280/", "/w1920_and_h1080_multi_faces/") : pick.backdrop}
-          alt=""
-          onerror={() => (backdropFull = false)}
-        />
-      {:else if hero.poster}
-        <img referrerpolicy="no-referrer" class="hero-poster" src={hero.poster} alt="" />
+    <div class="art">
+      {#if hero && pick}
+        {#if pick.backdrop}
+          <img
+            referrerpolicy="no-referrer"
+            class="backdrop"
+            src={backdropFull ? pick.backdrop.replace("/w1280/", "/w1920_and_h1080_multi_faces/") : pick.backdrop}
+            alt=""
+            onerror={() => (backdropFull = false)}
+          />
+        {:else if hero.poster}
+          <img referrerpolicy="no-referrer" class="hero-poster" src={hero.poster} alt="" />
+        {/if}
       {/if}
-    {/if}
-    <div class="scrim"></div>
+      <div class="scrim"></div>
+    </div>
 
     <div class="hero-text">
       {#if hero && pick}
@@ -179,6 +181,12 @@
     /* Кадр заходить під верхнє меню: Screen лишає там відступ. */
     margin: -152px 0 var(--s-5);
     background: linear-gradient(110deg, var(--surface-2) 30%, var(--accent-soft));
+  }
+  /* Кадр із затемненням — окремий шар: зміна фокуса поверх нього його не перемальовує. */
+  .art {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
   }
   .backdrop {
     position: absolute;

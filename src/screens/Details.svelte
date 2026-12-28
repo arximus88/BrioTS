@@ -356,6 +356,7 @@
     height: 100%;
     overflow-y: auto;
     scroll-behavior: smooth;
+    will-change: transform; /* власний шар, див. ui/Screen.svelte */
     /* Фокус біля краю не впирається в нього: scrollIntoView враховує scroll-padding. */
     scroll-padding: var(--s-8) 0 var(--s-9);
   }

@@ -19,6 +19,9 @@
     padding-top: 152px;
     scroll-padding-top: 152px;
     scroll-behavior: smooth;
+    /* Власний шар: тло екрана прозоре, і без цього рушій (DPR 1) на кожному кадрі прокрутки
+       малює весь екран заново. На ТВ це секунди. */
+    will-change: transform;
   }
   h1 {
     padding: 0 var(--safe-x) var(--s-3);

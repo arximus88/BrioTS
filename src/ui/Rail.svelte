@@ -31,5 +31,7 @@
     overflow-x: auto;
     overflow-y: hidden;
     scroll-behavior: smooth;
+    /* Власний шар, як у Screen: гортання ряду й фокус не перемальовують екран під ним. */
+    will-change: transform;
   }
 </style>
