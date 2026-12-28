@@ -1,8 +1,8 @@
 import { fromAction } from "svelte/attachments";
-import { needsShrink, shrink } from "./shrink";
+import { needsShrink, shrink, WIDE_W } from "./shrink";
 
 /**
- * Черга обкладинок: `<img {@attach cover(() => url)}>` замість `src`.
+ * Черга обкладинок: `<img {@attach cover(() => url, POSTER_W)}>` замість `src`.
  *
  * Обкладинки мають бути на місці ще до того, як до них догортають, але двадцять завантажень
  * за одне натискання гальмують прокрутку. Тому:
@@ -89,6 +89,7 @@ export function createCoverQueue<T>(
 }
 
 const urls = new WeakMap<HTMLImageElement, string>();
+const widths = new WeakMap<HTMLImageElement, number>();
 /** Уже почали вантажити: нова адреса має діяти одразу, а не чекати черги. */
 const started = new WeakSet<HTMLImageElement>();
 
@@ -99,7 +100,7 @@ function show(img: HTMLImageElement) {
     img.src = url;
     return;
   }
-  void shrink(url).then((src) => {
+  void shrink(url, widths.get(img) ?? WIDE_W).then((src) => {
     // Поки зменшували, картка могла зникнути чи дістати іншу картинку.
     if (urls.get(img) === url) img.src = src;
   });
@@ -156,4 +157,9 @@ function coverAction(img: HTMLImageElement, url: string) {
   };
 }
 
-export const cover = (url: () => string) => fromAction(coverAction, url);
+/** `width` — до якої ширини зменшувати важкі оригінали (POSTER_W, WIDE_W). */
+export const cover = (url: () => string, width: number) =>
+  fromAction((img: HTMLImageElement, u: string) => {
+    widths.set(img, width);
+    return coverAction(img, u);
+  }, url);

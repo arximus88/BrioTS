@@ -1,5 +1,6 @@
 <script lang="ts">
   import { cover } from "../lib/covers";
+  import { WIDE_W } from "../lib/shrink";
   import { focusable } from "../lib/nav/nav";
   import { cardBackdrop } from "../lib/sources/tmdb";
   import Icon from "./Icon.svelte";
@@ -52,7 +53,7 @@
       <img
         referrerpolicy="no-referrer"
         class={{ "poster-crop": !wide }}
-        {@attach cover(() => src)}
+        {@attach cover(() => src, WIDE_W)}
         alt=""
         decoding="async"
         onerror={() => (failed = true)}

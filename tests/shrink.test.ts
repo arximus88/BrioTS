@@ -14,7 +14,7 @@ test("не вдалося завантажити — лишається ориг
   globalThis.fetch = (() => Promise.reject(new TypeError("offline"))) as unknown as typeof fetch;
   try {
     const url = "https://uaserial.top/images/none.webp";
-    expect(await shrink(url)).toBe(url);
+    expect(await shrink(url, 272)).toBe(url);
   } finally {
     globalThis.fetch = real;
   }

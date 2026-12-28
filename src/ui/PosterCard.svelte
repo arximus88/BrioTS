@@ -1,5 +1,6 @@
 <script lang="ts">
   import { cover } from "../lib/covers";
+  import { POSTER_W } from "../lib/shrink";
   import { focusable } from "../lib/nav/nav";
   import Icon from "./Icon.svelte";
 
@@ -30,7 +31,7 @@
 <button class="card" {@attach focusable(() => ({ autofocus }))} {onclick} aria-label={title}>
   <span class="frame">
     {#if poster && !failed}
-      <img referrerpolicy="no-referrer" {@attach cover(() => poster)} alt="" decoding="async" onerror={() => (failed = true)} />
+      <img referrerpolicy="no-referrer" {@attach cover(() => poster, POSTER_W)} alt="" decoding="async" onerror={() => (failed = true)} />
     {:else}
       <span class="placeholder">{title.slice(0, 1)}</span>
     {/if}
