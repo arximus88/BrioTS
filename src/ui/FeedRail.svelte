@@ -43,7 +43,7 @@
 </script>
 
 {#if phase !== "empty"}
-  <div class="lazy" {@attach inView(() => ({ onenter: start, margin: AHEAD }))}>
+  <div class="lazy" data-nav-pending={phase === "ready" ? undefined : ""} {@attach inView(() => ({ onenter: start, margin: AHEAD }))}>
     <Rail {title}>
       {#if phase === "ready"}
         {#each cards as c (c.url)}

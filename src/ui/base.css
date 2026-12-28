@@ -48,6 +48,8 @@ button {
   border: 0;
   padding: 0;
   cursor: pointer;
+  /* Chromium до 110-х сам ставить кнопкам flex-start: у flex-картках довгі підписи вилазять за ширину. */
+  align-items: normal;
 }
 
 img {

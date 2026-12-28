@@ -15,6 +15,8 @@ const TARGET_W = 480;
 const KEEP_W = 600;
 /** Скільки зменшених копій тримати (≈ 40 КБ кожна). */
 const MAX_CACHED = 300;
+/** Такі легкі файли великими не бувають — фоновий потік заради них не займаємо. */
+const LIGHT_BYTES = 60_000;
 const TIMEOUT_MS = 15_000;
 
 export function needsShrink(url: string): boolean {
@@ -73,6 +75,7 @@ const cache = new Map<string, Promise<string>>();
 async function make(url: string): Promise<string> {
   if (!getWorker()) return url;
   const original = await getBlob(url, TIMEOUT_MS);
+  if (original.size < LIGHT_BYTES) return URL.createObjectURL(original);
   const w = getWorker();
   if (!w) return url;
   const small = await new Promise<Blob | undefined>((resolve) => {

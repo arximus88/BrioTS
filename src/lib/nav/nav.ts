@@ -6,6 +6,7 @@
  * - Групи (`data-nav-group`) пам'ятають останній фокус: повертаючись у ряд карток,
  *   потрапляєш на ту саму картку, а не на найближчу геометрично.
  * - Обробники дій (`onAction`) — стек; верхній бачить подію першим і може її поглинути.
+ * - `data-nav-pending` — місце, де картки ще вантажаться: «вниз» на них чекає.
  * - Вліво/вправо — лише в межах ряду; вгору/вниз — найближчий ряд, без діагоналей.
  * - Зони (`data-nav-zone="sidebar" | "content"`): стрілки не виходять за межі зони.
  *   Меню — верхня панель: «вниз» з неї у вміст, «вгору» з верхнього ряду вмісту — у меню.
@@ -13,6 +14,7 @@
  *   Вгору/вниз на краю екрана лише докручують його до початку чи кінця.
  */
 import { fromAction } from "svelte/attachments";
+import { glideTo, goal } from "./glide";
 import { actionOf, isTextField, type Action } from "../platform/keys";
 
 type Handler = (a: Action, e: KeyboardEvent) => boolean | void;
@@ -124,20 +126,18 @@ function reveal(el: HTMLElement): void {
     const scrollX = /auto|scroll/.test(cs.overflowX) && c.scrollWidth > c.clientWidth;
     if (!scrollX && !scrollY) continue;
     const cr = c.getBoundingClientRect();
-    const opts: ScrollToOptions = {};
     if (scrollY) {
       const top = er.top - cr.top + c.scrollTop - px(cs.scrollPaddingTop) - px(em.scrollMarginTop);
       const bottom = er.bottom - cr.top + c.scrollTop + px(cs.scrollPaddingBottom) + px(em.scrollMarginBottom);
-      const t = axis(c.scrollTop, c.clientHeight, c.scrollHeight, top, bottom);
-      if (t !== null) opts.top = t;
+      const t = axis(goal(c, "scrollTop"), c.clientHeight, c.scrollHeight, top, bottom);
+      if (t !== null) glideTo(c, "scrollTop", t);
     }
     if (scrollX) {
       const left = er.left - cr.left + c.scrollLeft - px(cs.scrollPaddingLeft) - px(em.scrollMarginLeft);
       const right = er.right - cr.left + c.scrollLeft + px(cs.scrollPaddingRight) + px(em.scrollMarginRight);
-      const t = axis(c.scrollLeft, c.clientWidth, c.scrollWidth, left, right);
-      if (t !== null) opts.left = t;
+      const t = axis(goal(c, "scrollLeft"), c.clientWidth, c.scrollWidth, left, right);
+      if (t !== null) glideTo(c, "scrollLeft", t);
     }
-    if (opts.top !== undefined || opts.left !== undefined) c.scrollTo(opts);
   }
 }
 
@@ -145,7 +145,7 @@ function reveal(el: HTMLElement): void {
 function toEdge(el: HTMLElement, dir: "up" | "down"): void {
   for (let c = el.parentElement; c && c !== document.body; c = c.parentElement) {
     if (/auto|scroll/.test(getComputedStyle(c).overflowY) && c.scrollHeight > c.clientHeight) {
-      c.scrollTo({ top: dir === "up" ? 0 : c.scrollHeight });
+      glideTo(c, "scrollTop", dir === "up" ? 0 : c.scrollHeight - c.clientHeight);
     }
   }
 }
@@ -208,6 +208,13 @@ function pick(dir: Dir, from: DOMRect, list: HTMLElement[], cur: HTMLElement): H
   return best?.el ?? near.el;
 }
 
+/** Чи є під елементом вміст, що ще вантажиться (`data-nav-pending`). */
+function pendingBelow(cur: HTMLElement, zone: Element | null): boolean {
+  return [...(zone ?? document).querySelectorAll("[data-nav-pending]")].some(
+    (el) => cur.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
+
 export function move(dir: Dir): boolean {
   enterPending = false;
   const scope = activeScope();
@@ -228,6 +235,9 @@ export function move(dir: Dir): boolean {
     toEdge(cur, dir);
     return focusSidebar();
   }
+  // Нижче ще вантажиться полиця: чекаємо на місці. Інакше екран їхав би в самий низ,
+  // а щойно полиця з'явиться — відкочувався б до неї.
+  if (!best && dir === "down" && pendingBelow(cur, zone)) return false;
   if (!best) {
     // Верхній/нижній ряд: докручуємо екран до кінця, щоб не лишався обрізаним.
     if (dir === "up" || dir === "down") toEdge(cur, dir);
@@ -261,6 +271,10 @@ function caretAtEdge(el: HTMLElement, dir: "left" | "right"): boolean {
   }
 }
 
+/** Затиснута стрілка: не частіше кроку на стільки мс, інакше фокус тікає далеко вперед від прокрутки. */
+const REPEAT_MS = 110;
+let lastMove = 0;
+
 function onKeyDown(e: KeyboardEvent): void {
   const a = actionOf(e);
   if (!a) return;
@@ -277,6 +291,9 @@ function onKeyDown(e: KeyboardEvent): void {
   if (isTextField(active) && (a === "left" || a === "right") && !caretAtEdge(active!, a)) return;
   if (a === "up" || a === "down" || a === "left" || a === "right") {
     e.preventDefault();
+    const now = performance.now();
+    if (e.repeat && now - lastMove < REPEAT_MS) return;
+    lastMove = now;
     move(a);
   } else if (a === "ok" && active && active.hasAttribute("data-nav") && !isTextField(active)) {
     e.preventDefault();
